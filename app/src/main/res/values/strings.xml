@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">BlowUp Studio</string>
+    <string name="nav_scripts">Scripts</string>
+    <string name="nav_growth">Croissance</string>
+    <string name="nav_coach">Coach IA</string>
+    <string name="nav_prompter">Prompteur</string>
+    <string name="nav_publish">Publier</string>
+    <string name="sign_in_google">Continuer avec Google</string>
+    <string name="auth_title">Deviens un créateur pro</string>
+    <string name="auth_subtitle">Ton studio Blow Up personnel, 100 % gratuit et sans abonnement.</string>
+</resources>

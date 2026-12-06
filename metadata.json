@@ -1,0 +1,6 @@
+{
+  "name": "BlowUp Studio",
+  "description": "Studio créateur tout-en-un propulsé par l'IA : scripts viraux, audit de croissance TikTok/YouTube/Instagram/Facebook, prompteur caméra haute résolution jusqu'à 10 min, export MP4 et optimisation SEO/SERP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

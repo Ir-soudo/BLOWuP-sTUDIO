@@ -1,0 +1,170 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPlatform(p) {
+      return p in ['TIKTOK', 'YOUTUBE', 'INSTAGRAM', 'FACEBOOK'];
+    }
+
+    function isStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidCreatorProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.niche is string && data.niche.size() >= 1 && data.niche.size() <= 120 &&
+             data.primaryPlatform is string && isValidPlatform(data.primaryPlatform) &&
+             (!('targetAudience' in data) || (data.targetAudience is string && data.targetAudience.size() <= 200)) &&
+             (!('creatorTone' in data) || (data.creatorTone is string && data.creatorTone.size() <= 80)) &&
+             (!('weeklyGoal' in data) || (data.weeklyGoal is int && data.weeklyGoal >= 1 && data.weeklyGoal <= 30)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidViralScript(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.niche is string && data.niche.size() >= 1 && data.niche.size() <= 120 &&
+             data.platform is string && isValidPlatform(data.platform) &&
+             data.format is string && data.format.size() >= 1 && data.format.size() <= 80 &&
+             data.durationSec is int && data.durationSec >= 5 && data.durationSec <= 1200 &&
+             isStringList(data.hooks, 5) && data.hooks.size() >= 1 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 6000 &&
+             data.cta is string && data.cta.size() >= 1 && data.cta.size() <= 500 &&
+             data.filmingTips is string && data.filmingTips.size() >= 1 && data.filmingTips.size() <= 2000 &&
+             data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 2200 &&
+             isStringList(data.hashtags, 20) &&
+             data.viralScore is int && data.viralScore >= 0 && data.viralScore <= 100 &&
+             data.filmed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVideoAnalysis(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.sourceTitle is string && data.sourceTitle.size() >= 1 && data.sourceTitle.size() <= 160 &&
+             data.platform is string && isValidPlatform(data.platform) &&
+             data.analysisMode in ['VIDEO', 'SCRIPT'] &&
+             data.overallScore is int && data.overallScore >= 0 && data.overallScore <= 100 &&
+             data.hookScore is int && data.hookScore >= 0 && data.hookScore <= 100 &&
+             data.retentionScore is int && data.retentionScore >= 0 && data.retentionScore <= 100 &&
+             data.shareScore is int && data.shareScore >= 0 && data.shareScore <= 100 &&
+             isStringList(data.strengths, 8) &&
+             isStringList(data.improvements, 8) &&
+             data.rewrittenHook is string && data.rewrittenHook.size() >= 1 && data.rewrittenHook.size() <= 500 &&
+             data.optimizedCaption is string && data.optimizedCaption.size() >= 1 && data.optimizedCaption.size() <= 2200 &&
+             isStringList(data.hashtags, 20) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      match /profile/{profileId} {
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'niche', 'primaryPlatform', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'niche', 'primaryPlatform', 'targetAudience', 'creatorTone', 'weeklyGoal', 'createdAt', 'updatedAt']) &&
+                         isValidCreatorProfile(incoming());
+        allow update: if isSignedIn() &&
+                         isValidCreatorProfile(incoming()) &&
+                         request.auth.uid == userId &&
+                         isValidId(profileId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['niche', 'primaryPlatform', 'targetAudience', 'creatorTone', 'weeklyGoal', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      match /scripts/{scriptId} {
+        allow get: if isOwner(userId) && isValidId(scriptId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(scriptId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'niche', 'platform', 'format', 'durationSec',
+                           'hooks', 'body', 'cta', 'filmingTips', 'caption', 'hashtags',
+                           'viralScore', 'filmed', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'niche', 'platform', 'format', 'durationSec',
+                           'hooks', 'body', 'cta', 'filmingTips', 'caption', 'hashtags',
+                           'viralScore', 'filmed', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidViralScript(incoming());
+        allow update: if isSignedIn() &&
+                         isValidViralScript(incoming()) &&
+                         request.auth.uid == userId &&
+                         isValidId(scriptId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['filmed', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'niche', 'platform', 'format', 'durationSec',
+                             'hooks', 'body', 'cta', 'filmingTips', 'caption', 'hashtags',
+                             'viralScore', 'filmed', 'updatedAt'
+                           ])
+                         );
+        allow delete: if isOwner(userId) && isValidId(scriptId);
+      }
+
+      match /analyses/{analysisId} {
+        allow get: if isOwner(userId) && isValidId(analysisId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(analysisId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'sourceTitle', 'platform', 'analysisMode',
+                           'overallScore', 'hookScore', 'retentionScore', 'shareScore',
+                           'strengths', 'improvements', 'rewrittenHook', 'optimizedCaption',
+                           'hashtags', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'sourceTitle', 'platform', 'analysisMode',
+                           'overallScore', 'hookScore', 'retentionScore', 'shareScore',
+                           'strengths', 'improvements', 'rewrittenHook', 'optimizedCaption',
+                           'hashtags', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidVideoAnalysis(incoming());
+        allow update: if isSignedIn() &&
+                         isValidVideoAnalysis(incoming()) &&
+                         request.auth.uid == userId &&
+                         isValidId(analysisId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['sourceTitle', 'optimizedCaption', 'hashtags', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(analysisId);
+      }
+    }
+  }
+}

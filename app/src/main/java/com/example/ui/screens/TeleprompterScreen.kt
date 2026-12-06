@@ -1,0 +1,1190 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cameraswitch
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.Flip
+import androidx.compose.material.icons.rounded.Hd
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Observer
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.core.openVideoInPlayer
+import com.example.data.model.CameraQualityPreset
+import com.example.data.model.ViralScript
+import com.example.ui.components.GradientActionButton
+import com.example.ui.components.StudioBadge
+import com.example.ui.theme.BlowPink
+import com.example.ui.theme.BlowViolet
+import com.example.ui.theme.StudioObsidian
+import com.example.ui.theme.StudioOutline
+import com.example.ui.theme.StudioSurface
+import com.example.ui.theme.StudioSurfaceElevated
+import com.example.ui.theme.ViralAmber
+import com.example.ui.theme.ViralCoral
+import com.example.ui.theme.ViralEmerald
+import com.example.ui.viewmodel.UiState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val TAG = "TeleprompterScreen"
+private val RECORD_DURATION_LIMITS_SEC = listOf(60, 180, 300, 600) // Jusqu'à 10 minutes (600s)
+
+@Composable
+fun TeleprompterScreen(
+    prompterTitle: String,
+    prompterText: String,
+    scriptsState: UiState<List<ViralScript>>,
+    onUpdateCustomText: (String, String) -> Unit,
+    onSelectScript: (ViralScript) -> Unit,
+    onVideoSaved: (Uri, Long) -> Unit,
+    onGoToPublish: () -> Unit,
+    onNotify: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var hasAudioPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        hasCameraPermission = result[Manifest.permission.CAMERA] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        hasAudioPermission = result[Manifest.permission.RECORD_AUDIO] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    if (!hasCameraPermission) {
+        PermissionRequestPane(
+            onRequestPermissions = {
+                permissionLauncher.launch(
+                    arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+                )
+            }
+        )
+        return
+    }
+
+    var availableCameras by remember { mutableStateOf<List<CameraDeviceOption>>(emptyList()) }
+    var selectedCameraId by rememberSaveable { mutableStateOf<String?>(null) }
+    var qualityPreset by rememberSaveable { mutableStateOf(CameraQualityPreset.AUTO_MAX) }
+    var maxRecordDurationSec by rememberSaveable { mutableIntStateOf(600) } // 10 min par défaut
+    var cameraRetryNonce by remember { mutableIntStateOf(0) }
+
+    var isStreamReady by remember { mutableStateOf(false) }
+    var cameraErrorMessage by remember { mutableStateOf<String?>(null) }
+    var telemetry by remember { mutableStateOf<CameraTelemetry?>(null) }
+
+    var isRecording by remember { mutableStateOf(false) }
+    var countdownValue by remember { mutableIntStateOf(0) }
+    var recordedDurationMs by remember { mutableLongStateOf(0L) }
+    var recordedBytes by remember { mutableLongStateOf(0L) }
+    var lastRecordedUri by remember { mutableStateOf<Uri?>(null) }
+
+    var isScrolling by remember { mutableStateOf(false) }
+    var scrollSpeed by remember { mutableFloatStateOf(1.6f) }
+    var fontSizeSp by remember { mutableFloatStateOf(22f) }
+    var overlayAlpha by remember { mutableFloatStateOf(0.62f) }
+    var mirrorText by remember { mutableStateOf(false) }
+    var showTunePanel by remember { mutableStateOf(false) }
+    var showCameraSettingsDialog by remember { mutableStateOf(false) }
+    var showScriptPicker by remember { mutableStateOf(false) }
+    var showEditDialog by remember { mutableStateOf(false) }
+
+    val scrollState = rememberScrollState()
+    var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
+
+    // TextureView (COMPATIBLE) évite les artefacts graphiques / « grouillements » SurfaceView sous Compose
+    val previewView = remember(context) {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
+
+    // Observe l'état réel de streaming vidéo avant de déclarer l'aperçu prêt
+    DisposableEffect(previewView) {
+        val observer = Observer<PreviewView.StreamState> { streamState ->
+            isStreamReady = streamState == PreviewView.StreamState.STREAMING
+        }
+        previewView.previewStreamState.observe(lifecycleOwner, observer)
+        onDispose {
+            previewView.previewStreamState.removeObserver(observer)
+        }
+    }
+
+    // Initialisation & changement propre de caméra / résolution avec libération des pistes précédentes
+    LaunchedEffect(selectedCameraId, qualityPreset, cameraRetryNonce) {
+        cameraErrorMessage = null
+        isStreamReady = false
+        try {
+            // Stoppe tout enregistrement actif avant de reconfigurer les flux caméra
+            if (isRecording) {
+                try {
+                    activeRecording?.stop()
+                } catch (_: Exception) {
+                }
+            }
+
+            val provider = awaitCameraProvider(context)
+            cameraProviderRef = provider
+
+            val discovered = enumerateCameraDevices(provider)
+            availableCameras = discovered
+            if (discovered.isEmpty()) {
+                cameraErrorMessage = "Aucune caméra détectée sur cet appareil."
+                return@LaunchedEffect
+            }
+
+            val chosenCam = discovered.firstOrNull { it.cameraId == selectedCameraId }
+                ?: discovered.firstOrNull { it.lensFacing == CameraSelector.LENS_FACING_FRONT && it.hasVideoEncoderProfiles }
+                ?: discovered.firstOrNull { it.hasVideoEncoderProfiles }
+                ?: discovered.firstOrNull { it.lensFacing == CameraSelector.LENS_FACING_FRONT }
+                ?: discovered.first()
+            if (selectedCameraId != chosenCam.cameraId) {
+                selectedCameraId = chosenCam.cameraId
+            }
+
+            // Libère proprement les anciennes pistes et surfaces avant de rebinder
+            provider.unbindAll()
+
+            val preview = Preview.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+                        .build()
+                )
+                .build()
+                .also { it.surfaceProvider = previewView.surfaceProvider }
+
+            val selector = buildCameraSelectorForId(chosenCam.cameraId)
+            var fallbackNotice: String? = null
+            var boundCapture: VideoCapture<Recorder>? = null
+
+            if (chosenCam.hasVideoEncoderProfiles) {
+                fun bindWithPreset(preset: CameraQualityPreset, applyTargetBitrate: Boolean): VideoCapture<Recorder> {
+                    val recorderBuilder = Recorder.Builder()
+                        .setQualitySelector(buildQualitySelectorForPreset(preset))
+                    if (applyTargetBitrate && preset.targetBitrateBps != null) {
+                        recorderBuilder.setTargetVideoEncodingBitRate(preset.targetBitrateBps)
+                    }
+                    val capture = VideoCapture.withOutput(recorderBuilder.build())
+                    provider.unbindAll()
+                    provider.bindToLifecycle(
+                        lifecycleOwner,
+                        selector,
+                        preview,
+                        capture
+                    )
+                    return capture
+                }
+
+                boundCapture = try {
+                    bindWithPreset(qualityPreset, applyTargetBitrate = true)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "Overconstrained camera config ($qualityPreset); falling back cleanly", e)
+                    fallbackNotice = "Contrainte ${qualityPreset.label} non supportée sur ce capteur : bascule auto."
+                    try {
+                        val fallbackRecorder = Recorder.Builder()
+                            .setQualitySelector(
+                                QualitySelector.fromOrderedList(
+                                    listOf(Quality.FHD, Quality.HD, Quality.SD),
+                                    FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                                )
+                            )
+                            .build()
+                        val fallbackCapture = VideoCapture.withOutput(fallbackRecorder)
+                        provider.unbindAll()
+                        provider.bindToLifecycle(lifecycleOwner, selector, preview, fallbackCapture)
+                        fallbackCapture
+                    } catch (inner: Exception) {
+                        Log.w(TAG, "VideoCapture unavailable; falling back to Preview-only", inner)
+                        fallbackNotice = "Aperçu actif (enregistrement vidéo indisponible sur ce capteur)"
+                        provider.unbindAll()
+                        provider.bindToLifecycle(lifecycleOwner, selector, preview)
+                        null
+                    }
+                }
+            } else {
+                // Caméra virtuelle sans EncoderProfiles : on évite Recorder/VideoCapture pour prévenir
+                // toute erreur CapabilitiesByQuality et garder un aperçu fluide sans scintillement.
+                provider.bindToLifecycle(lifecycleOwner, selector, preview)
+                fallbackNotice = "Mode aperçu (aucun encodeur vidéo matériel sur cette caméra)"
+            }
+
+            videoCapture = boundCapture
+
+            // Lit les dimensions réelles négociées par le matériel après bindToLifecycle
+            delay(180L)
+            val negotiatedSize = boundCapture?.resolutionInfo?.resolution
+                ?: preview.resolutionInfo?.resolution
+                ?: chosenCam.maxResolution
+            val width = negotiatedSize?.width ?: 1280
+            val height = negotiatedSize?.height ?: 720
+            val cappedBelow8k = (qualityPreset == CameraQualityPreset.ULTRA_8K || qualityPreset == CameraQualityPreset.AUTO_MAX) &&
+                width < 7680 && height < 7680
+
+            val capMessage = fallbackNotice ?: when {
+                qualityPreset == CameraQualityPreset.ULTRA_8K && cappedBelow8k ->
+                    "Capteur/encodeur plafonné à ${width}×${height} (8K indisponible ici)"
+                else -> null
+            }
+
+            telemetry = CameraTelemetry(
+                activeCameraLabel = chosenCam.label.substringBefore(" ("),
+                width = width,
+                height = height,
+                fps = chosenCam.maxFps.coerceAtMost(60),
+                codecLabel = if (boundCapture != null) "MP4 H.264/AAC" else "Aperçu seul",
+                isCappedBelow8k = cappedBelow8k,
+                canRecordVideo = boundCapture != null,
+                capNotice = capMessage
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "CameraX initialization failed", e)
+            cameraErrorMessage = when {
+                e.message?.contains("busy", ignoreCase = true) == true ->
+                    "La caméra est déjà utilisée par une autre application."
+                else ->
+                    "Impossible d'ouvrir la caméra (${e.localizedMessage ?: "erreur matérielle"})."
+            }
+        }
+    }
+
+    // Libération propre de l'enregistrement et des pistes caméra à la fermeture de l'écran
+    DisposableEffect(Unit) {
+        onDispose {
+            try {
+                activeRecording?.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                cameraProviderRef?.unbindAll()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    LaunchedEffect(isScrolling, scrollSpeed) {
+        while (isScrolling) {
+            scrollState.scrollBy(scrollSpeed * 1.4f)
+            delay(16L)
+        }
+    }
+
+    fun startActualRecording() {
+        val capture = videoCapture ?: run {
+            onNotify("Enregistrement indisponible : cette caméra virtuelle n'expose aucun encodeur vidéo matériel.")
+            return
+        }
+        val fileName = "BlowUp_${System.currentTimeMillis()}.mp4"
+        val contentValues = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/BlowUpStudio")
+            }
+        }
+        val mediaStoreOptions = MediaStoreOutputOptions.Builder(
+            context.contentResolver,
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        )
+            .setContentValues(contentValues)
+            .setDurationLimitMillis(maxRecordDurationSec * 1000L)
+            .build()
+
+        var pending = capture.output.prepareRecording(context, mediaStoreOptions)
+        if (hasAudioPermission) {
+            pending = pending.withAudioEnabled()
+        }
+
+        isScrolling = true
+        isRecording = true
+        recordedDurationMs = 0L
+        recordedBytes = 0L
+
+        activeRecording = pending.start(ContextCompat.getMainExecutor(context)) { event ->
+            when (event) {
+                is VideoRecordEvent.Status -> {
+                    recordedDurationMs = event.recordingStats.recordedDurationNanos / 1_000_000L
+                    recordedBytes = event.recordingStats.numBytesRecorded
+                }
+                is VideoRecordEvent.Finalize -> {
+                    isRecording = false
+                    isScrolling = false
+                    activeRecording = null
+                    val reachedLimit = event.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
+                    if (!event.hasError() || reachedLimit) {
+                        val savedUri = event.outputResults.outputUri
+                        lastRecordedUri = savedUri
+                        onVideoSaved(savedUri, recordedDurationMs)
+                        if (reachedLimit) {
+                            onNotify("Limite de ${maxRecordDurationSec / 60} min atteinte : vidéo sauvegardée !")
+                        }
+                    } else {
+                        Log.e(TAG, "Video recording error: ${event.error}")
+                        onNotify("Erreur d'enregistrement vidéo (${event.error}).")
+                    }
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(StudioObsidian)
+    ) {
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Overlay propre pendant l'initialisation ou en cas d'erreur caméra
+        if (cameraErrorMessage != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(StudioObsidian.copy(alpha = 0.92f))
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = StudioSurface,
+                    border = BorderStroke(1.dp, ViralCoral.copy(alpha = 0.6f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WarningAmber,
+                            contentDescription = null,
+                            tint = ViralCoral,
+                            modifier = Modifier.size(40.dp)
+                        )
+                        Text(
+                            text = "Accès caméra interrompu",
+                            style = MaterialTheme.typography.titleLarge,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = cameraErrorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        GradientActionButton(
+                            text = "Réessayer la caméra",
+                            icon = Icons.Rounded.Refresh,
+                            onClick = { cameraRetryNonce++ }
+                        )
+                    }
+                }
+            }
+        } else if (!isStreamReady) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(StudioObsidian.copy(alpha = 0.72f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(color = BlowPink)
+                    Text(
+                        text = "Synchronisation du flux vidéo...",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+
+        // Top controls bar + real resolution/FPS telemetry
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .align(Alignment.TopCenter),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.Black.copy(alpha = 0.68f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { showScriptPicker = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Description,
+                            contentDescription = "Choisir un script",
+                            tint = BlowPink,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = prompterTitle,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                if (isRecording) {
+                    val limitMs = maxRecordDurationSec * 1000L
+                    val mbRecorded = recordedBytes / (1024f * 1024f)
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = ViralCoral.copy(alpha = 0.92f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                text = "REC ${formatDuration(recordedDurationMs)} / ${formatDuration(limitMs)}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                            Text(
+                                text = String.format("%.1f Mo", mbRecorded),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.9f)
+                            )
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SmallGlassIconButton(
+                            icon = Icons.Rounded.Hd,
+                            contentDescription = "Caméra & Qualité 4K/8K",
+                            onClick = { showCameraSettingsDialog = true }
+                        )
+                        SmallGlassIconButton(
+                            icon = Icons.Rounded.Edit,
+                            contentDescription = "Éditer le texte",
+                            onClick = { showEditDialog = true }
+                        )
+                        SmallGlassIconButton(
+                            icon = Icons.Rounded.Tune,
+                            contentDescription = "Réglages prompteur",
+                            onClick = { showTunePanel = !showTunePanel }
+                        )
+                        SmallGlassIconButton(
+                            icon = Icons.Rounded.Cameraswitch,
+                            contentDescription = "Changer de caméra",
+                            onClick = {
+                                if (availableCameras.size > 1) {
+                                    val idx = availableCameras.indexOfFirst { it.cameraId == selectedCameraId }
+                                    val next = availableCameras[(idx + 1) % availableCameras.size]
+                                    selectedCameraId = next.cameraId
+                                } else {
+                                    onNotify("Une seule caméra détectée sur cet appareil.")
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Real-time stream telemetry bar
+            val info = telemetry
+            if (info != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Black.copy(alpha = 0.62f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !isRecording) { showCameraSettingsDialog = true }
+                        .testTag("camera_telemetry_bar")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${info.activeCameraLabel} • ${info.width}×${info.height} @ ${info.fps} fps",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isStreamReady) ViralEmerald else ViralAmber
+                            )
+                            Text(
+                                text = "Max ${maxRecordDurationSec / 60} min",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BlowPink
+                            )
+                        }
+                        if (!info.capNotice.isNullOrBlank()) {
+                            Text(
+                                text = info.capNotice,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ViralAmber
+                            )
+                        }
+                        if (isRecording) {
+                            val progress = (recordedDurationMs.toFloat() / (maxRecordDurationSec * 1000f)).coerceIn(0f, 1f)
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                color = ViralCoral,
+                                trackColor = Color.White.copy(alpha = 0.2f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Teleprompter glass box positioned below telemetry bar
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color.Black.copy(alpha = overlayAlpha),
+            border = BorderStroke(1.dp, BlowPink.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 114.dp)
+                .heightIn(min = 155.dp, max = 235.dp)
+                .align(Alignment.TopCenter)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
+            ) {
+                Text(
+                    text = prompterText,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = fontSizeSp.sp,
+                        lineHeight = (fontSizeSp * 1.38f).sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState)
+                        .graphicsLayer {
+                            scaleX = if (mirrorText) -1f else 1f
+                        }
+                )
+            }
+        }
+
+        if (countdownValue > 0) {
+            Surface(
+                shape = CircleShape,
+                color = BlowPink.copy(alpha = 0.92f),
+                modifier = Modifier
+                    .size(96.dp)
+                    .align(Alignment.Center)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "$countdownValue",
+                        style = MaterialTheme.typography.displaySmall,
+                        color = Color(0xFF1B0617)
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (showTunePanel) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = StudioSurface.copy(alpha = 0.94f),
+                    border = BorderStroke(1.dp, StudioOutline)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = "Vitesse défilement : ${String.format("%.1fx", scrollSpeed)}",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Slider(
+                            value = scrollSpeed,
+                            onValueChange = { scrollSpeed = it },
+                            valueRange = 0.5f..4.0f,
+                            colors = SliderDefaults.colors(thumbColor = BlowPink, activeTrackColor = BlowPink)
+                        )
+                        Text(
+                            text = "Taille texte : ${fontSizeSp.toInt()} sp",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Slider(
+                            value = fontSizeSp,
+                            onValueChange = { fontSizeSp = it },
+                            valueRange = 16f..34f,
+                            colors = SliderDefaults.colors(thumbColor = BlowViolet, activeTrackColor = BlowViolet)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Opacité fond : ${(overlayAlpha * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            TextButton(onClick = { mirrorText = !mirrorText }) {
+                                Icon(Icons.Rounded.Flip, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(if (mirrorText) "Miroir ON" else "Miroir OFF")
+                            }
+                        }
+                        Slider(
+                            value = overlayAlpha,
+                            onValueChange = { overlayAlpha = it },
+                            valueRange = 0.2f..0.9f
+                        )
+                    }
+                }
+            }
+
+            if (lastRecordedUri != null && !isRecording) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = StudioSurface.copy(alpha = 0.95f),
+                    border = BorderStroke(1.dp, ViralEmerald.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StudioBadge(text = "Prise OK", accent = ViralEmerald)
+                        OutlinedButton(
+                            onClick = { lastRecordedUri?.let { openVideoInPlayer(context, it) } },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Voir")
+                        }
+                        Button(
+                            onClick = onGoToPublish,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BlowPink,
+                                contentColor = Color(0xFF1B0617)
+                            ),
+                            modifier = Modifier.weight(1.3f)
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Publier", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = Color.Black.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    IconButton(
+                        onClick = {
+                            isScrolling = false
+                            scope.launch { scrollState.scrollTo(0) }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Replay,
+                            contentDescription = "Remettre le prompteur au début",
+                            tint = Color.White
+                        )
+                    }
+
+                    IconButton(onClick = { isScrolling = !isScrolling }) {
+                        Icon(
+                            imageVector = if (isScrolling) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (isScrolling) "Pause prompteur" else "Démarrer prompteur",
+                            tint = BlowPink
+                        )
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isRecording) ViralCoral else Color.White,
+                        border = BorderStroke(3.dp, if (isRecording) Color.White else BlowPink),
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = countdownValue == 0 && cameraErrorMessage == null) {
+                                if (isRecording) {
+                                    activeRecording?.stop()
+                                } else {
+                                    scope.launch {
+                                        for (c in 3 downTo 1) {
+                                            countdownValue = c
+                                            delay(850L)
+                                        }
+                                        countdownValue = 0
+                                        scrollState.scrollTo(0)
+                                        startActualRecording()
+                                    }
+                                }
+                            }
+                            .testTag("record_video_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isRecording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord,
+                                contentDescription = if (isRecording) "Arrêter l'enregistrement" else "Filmer en 1 prise",
+                                tint = if (isRecording) Color.White else ViralCoral,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCameraSettingsDialog) {
+        CameraSettingsDialog(
+            cameras = availableCameras,
+            selectedCameraId = selectedCameraId,
+            selectedQuality = qualityPreset,
+            selectedMaxDurationSec = maxRecordDurationSec,
+            onSelectCamera = { selectedCameraId = it },
+            onSelectQuality = { qualityPreset = it },
+            onSelectDuration = { maxRecordDurationSec = it },
+            onDismiss = { showCameraSettingsDialog = false }
+        )
+    }
+
+    if (showScriptPicker) {
+        val scripts = (scriptsState as? UiState.Success)?.data.orEmpty()
+        AlertDialog(
+            onDismissRequest = { showScriptPicker = false },
+            containerColor = StudioSurface,
+            title = { Text("Charger un script au prompteur") },
+            text = {
+                if (scripts.isEmpty()) {
+                    Text(
+                        text = "Aucun script sauvegardé. Génère-en un dans l'onglet Scripts IA ou édite ton texte manuellement.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(scripts, key = { it.id }) { s ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = StudioSurfaceElevated,
+                                border = BorderStroke(1.dp, StudioOutline),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onSelectScript(s)
+                                        showScriptPicker = false
+                                    }
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(text = s.title, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        text = "${formatDuration(s.totalTimelineDurationSec() * 1000L)} • ${s.niche}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showScriptPicker = false }) {
+                    Text("Fermer", color = BlowPink)
+                }
+            }
+        )
+    }
+
+    if (showEditDialog) {
+        var draftTitle by remember(prompterTitle) { mutableStateOf(prompterTitle) }
+        var draftBody by remember(prompterText) { mutableStateOf(prompterText) }
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            containerColor = StudioSurface,
+            title = { Text("Modifier le texte du prompteur") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = draftTitle,
+                        onValueChange = { draftTitle = it },
+                        label = { Text("Titre") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = draftBody,
+                        onValueChange = { draftBody = it },
+                        label = { Text("Texte à lire") },
+                        minLines = 5,
+                        maxLines = 10,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onUpdateCustomText(draftTitle.ifBlank { "Script personnalisé" }, draftBody)
+                        showEditDialog = false
+                    }
+                ) {
+                    Text("Appliquer", color = BlowPink, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditDialog = false }) {
+                    Text("Annuler", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CameraSettingsDialog(
+    cameras: List<CameraDeviceOption>,
+    selectedCameraId: String?,
+    selectedQuality: CameraQualityPreset,
+    selectedMaxDurationSec: Int,
+    onSelectCamera: (String) -> Unit,
+    onSelectQuality: (CameraQualityPreset) -> Unit,
+    onSelectDuration: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = StudioSurface,
+        title = { Text("Caméra, Qualité & Durée", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 430.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Capteur vidéo détecté", style = MaterialTheme.typography.labelLarge, color = BlowPink)
+                cameras.forEach { cam ->
+                    val chosen = cam.cameraId == selectedCameraId
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (chosen) BlowPink.copy(alpha = 0.16f) else StudioSurfaceElevated,
+                        border = BorderStroke(1.dp, if (chosen) BlowPink else StudioOutline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectCamera(cam.cameraId) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = cam.label, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = buildString {
+                                        append("Max ${cam.maxFps} fps")
+                                        if (cam.supports8k) append(" • 8K prête")
+                                        else if (cam.supportsUhd4k) append(" • 4K UHD prête")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (chosen) {
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = BlowPink)
+                            }
+                        }
+                    }
+                }
+
+                Text("Résolution cible", style = MaterialTheme.typography.labelLarge, color = BlowViolet)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CameraQualityPreset.entries.forEach { preset ->
+                        FilterChip(
+                            selected = preset == selectedQuality,
+                            onClick = { onSelectQuality(preset) },
+                            label = { Text(preset.label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = BlowViolet.copy(alpha = 0.24f),
+                                selectedLabelColor = BlowViolet
+                            )
+                        )
+                    }
+                }
+                Text(
+                    text = selectedQuality.subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text("Durée maximale d'enregistrement", style = MaterialTheme.typography.labelLarge, color = ViralEmerald)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    RECORD_DURATION_LIMITS_SEC.forEach { sec ->
+                        FilterChip(
+                            selected = sec == selectedMaxDurationSec,
+                            onClick = { onSelectDuration(sec) },
+                            label = { Text("${sec / 60}m") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = ViralEmerald.copy(alpha = 0.22f),
+                                selectedLabelColor = ViralEmerald
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Valider", color = BlowPink, fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+}
+
+@Composable
+private fun PermissionRequestPane(onRequestPermissions: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = StudioSurface,
+            border = BorderStroke(1.dp, StudioOutline)
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Videocam,
+                    contentDescription = null,
+                    tint = BlowPink,
+                    modifier = Modifier.size(48.dp)
+                )
+                Text(
+                    text = "Filme en 1 prise avec le prompteur",
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Autorise la caméra et le micro pour lire ton script face objectif et enregistrer jusqu'à 10 minutes en haute qualité.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                GradientActionButton(
+                    text = "Autoriser Caméra & Micro",
+                    onClick = onRequestPermissions
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallGlassIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = CircleShape,
+        color = Color.Black.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+    ) {
+        IconButton(onClick = onClick) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = Color.White
+            )
+        }
+    }
+}
+
+private fun formatDuration(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    val min = totalSec / 60L
+    val sec = totalSec % 60L
+    return String.format("%02d:%02d", min, sec)
+}

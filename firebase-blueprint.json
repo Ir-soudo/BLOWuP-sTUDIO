@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "CreatorProfile": {
+      "title": "CreatorProfile",
+      "description": "Creator niche, target platform, tone, and weekly publishing goal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of owner" },
+        "niche": { "type": "string", "description": "Creator content niche" },
+        "primaryPlatform": {
+          "type": "string",
+          "enum": ["TIKTOK", "YOUTUBE", "INSTAGRAM", "FACEBOOK"],
+          "description": "Primary social platform"
+        },
+        "targetAudience": { "type": "string", "description": "Target audience description" },
+        "creatorTone": { "type": "string", "description": "Creator voice/tone" },
+        "weeklyGoal": { "type": "integer", "description": "Target videos per week" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "niche", "primaryPlatform", "createdAt", "updatedAt"]
+    },
+    "ViralScript": {
+      "title": "ViralScript",
+      "description": "AI-generated or user-edited viral video script ready for teleprompter and publishing.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of owner" },
+        "title": { "type": "string", "description": "Video title" },
+        "niche": { "type": "string", "description": "Niche topic" },
+        "platform": {
+          "type": "string",
+          "enum": ["TIKTOK", "YOUTUBE", "INSTAGRAM", "FACEBOOK"],
+          "description": "Target social platform"
+        },
+        "format": { "type": "string", "description": "Viral storytelling format" },
+        "durationSec": { "type": "integer", "description": "Target duration in seconds" },
+        "hooks": { "type": "array", "description": "3 alternative 3-second opening hooks" },
+        "body": { "type": "string", "description": "Main spoken teleprompter script" },
+        "cta": { "type": "string", "description": "Call to action" },
+        "filmingTips": { "type": "string", "description": "Framing, pacing, and editing notes" },
+        "caption": { "type": "string", "description": "Ready-to-paste post caption" },
+        "hashtags": { "type": "array", "description": "Optimized hashtags" },
+        "viralScore": { "type": "integer", "description": "Estimated viral score 0-100" },
+        "filmed": { "type": "boolean", "description": "Whether the creator filmed this script" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "niche",
+        "platform",
+        "format",
+        "durationSec",
+        "hooks",
+        "body",
+        "cta",
+        "filmingTips",
+        "caption",
+        "hashtags",
+        "viralScore",
+        "filmed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoAnalysis": {
+      "title": "VideoAnalysis",
+      "description": "AI viral coach audit for a video or script draft.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of owner" },
+        "sourceTitle": { "type": "string", "description": "Short label for analyzed video or script" },
+        "platform": {
+          "type": "string",
+          "enum": ["TIKTOK", "YOUTUBE", "INSTAGRAM", "FACEBOOK"],
+          "description": "Target social platform"
+        },
+        "analysisMode": {
+          "type": "string",
+          "enum": ["VIDEO", "SCRIPT"],
+          "description": "Whether analysis was run on video keyframes or script text"
+        },
+        "overallScore": { "type": "integer", "description": "Overall viral score 0-100" },
+        "hookScore": { "type": "integer", "description": "Hook score 0-100" },
+        "retentionScore": { "type": "integer", "description": "Retention score 0-100" },
+        "shareScore": { "type": "integer", "description": "Shareability score 0-100" },
+        "strengths": { "type": "array", "description": "What already works well" },
+        "improvements": { "type": "array", "description": "Concrete things to improve" },
+        "rewrittenHook": { "type": "string", "description": "Improved 3-second opening hook" },
+        "optimizedCaption": { "type": "string", "description": "Optimized post caption" },
+        "hashtags": { "type": "array", "description": "Recommended hashtags" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId",
+        "sourceTitle",
+        "platform",
+        "analysisMode",
+        "overallScore",
+        "hookScore",
+        "retentionScore",
+        "shareScore",
+        "strengths",
+        "improvements",
+        "rewrittenHook",
+        "optimizedCaption",
+        "hashtags",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{profileId}": {
+      "schema": { "$ref": "#/entities/CreatorProfile" },
+      "description": "User-owned creator niche and target configuration."
+    },
+    "/users/{userId}/scripts/{scriptId}": {
+      "schema": { "$ref": "#/entities/ViralScript" },
+      "description": "User-owned saved viral scripts."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/VideoAnalysis" },
+      "description": "User-owned AI coach video and script analyses."
+    }
+  }
+}

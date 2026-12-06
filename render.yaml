@@ -1,0 +1,45 @@
+services:
+  - type: web
+    name: blowup-studio
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: ./seo-web
+    pullRequestPreviewsEnabled: true
+    headers:
+      - path: /.well-known/assetlinks.json
+        name: Content-Type
+        value: application/json
+      - path: /sitemap.xml
+        name: Content-Type
+        value: application/xml
+      - path: /robots.txt
+        name: Content-Type
+        value: text/plain
+    routes:
+      - type: rewrite
+        source: /scripts
+        destination: /index.html
+      - type: rewrite
+        source: /croissance
+        destination: /index.html
+      - type: rewrite
+        source: /growth
+        destination: /index.html
+      - type: rewrite
+        source: /coach
+        destination: /index.html
+      - type: rewrite
+        source: /prompteur
+        destination: /index.html
+      - type: rewrite
+        source: /prompter
+        destination: /index.html
+      - type: rewrite
+        source: /publier
+        destination: /index.html
+      - type: rewrite
+        source: /publish
+        destination: /index.html
+      - type: rewrite
+        source: /seo
+        destination: /index.html

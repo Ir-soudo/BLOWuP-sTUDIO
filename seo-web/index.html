@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral</title>
+  <meta name="description" content="Crée des vidéos virales avec BlowUp Studio : scripts &amp; timelines 10 min, prompteur caméra haute résolution, audit TikTok/YouTube/Instagram, SEO SERP et APK Android." />
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+  <link rel="canonical" href="https://blowupstudio.app/" />
+  <link rel="alternate" hreflang="fr" href="https://blowupstudio.app/" />
+
+  <!-- Open Graph & Social SERP -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="BlowUp Studio" />
+  <meta property="og:title" content="BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral" />
+  <meta property="og:description" content="Studio créateur sur Web &amp; Android : prompteur caméra haute résolution, plans jusqu'à 10 min, audit TikTok/YouTube/Instagram/Facebook et SEO SERP." />
+  <meta property="og:url" content="https://blowupstudio.app/" />
+  <meta property="og:locale" content="fr_FR" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral" />
+  <meta name="twitter:description" content="Studio créateur sur Web &amp; Android : prompteur caméra, timelines 10 min, audit social et SEO SERP." />
+
+  <link rel="stylesheet" href="/styles.css" />
+
+  <!-- Schema.org Structured Data for Rich SERP Results -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "BlowUp Studio",
+        "operatingSystem": "Android, Web",
+        "applicationCategory": "MultimediaApplication",
+        "url": "https://blowupstudio.app/",
+        "description": "Studio créateur vidéo sur Web et Android : générateur de timelines jusqu'à 10 minutes, prompteur caméra haute résolution, audit TikTok/YouTube/Instagram/Facebook et export MP4.",
+        "inLanguage": "fr",
+        "featureList": [
+          "Timelines vidéo structurées jusqu'à 10 minutes",
+          "Prompteur caméra haute résolution jusqu'à 4K/8K",
+          "Export MP4 H.264 et H.265/HEVC sur Android",
+          "Audit de croissance TikTok, YouTube, Instagram et Facebook"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Comment installer BlowUp Studio sur téléphone Android ?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Cliquez sur Télécharger l'APK Android (généré automatiquement via GitHub Actions), ouvrez le fichier BlowUpStudio-debug.apk sur votre téléphone et autorisez l'installation."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Puis-je utiliser BlowUp Studio directement dans mon navigateur ?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Oui, la version web hébergée sur Render permet d'utiliser le prompteur caméra jusqu'à 10 minutes, le planificateur de séquences, l'audit de croissance multi-plateforme et l'aperçu Google SERP sans rien installer."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">B</div>
+        <span>BlowUp Studio</span>
+        <span class="badge">WEB + ANDROID</span>
+      </div>
+      <div id="userChipArea" style="display:flex;align-items:center;gap:8px;">
+        <span id="activeUserLabel" class="badge violet">Invité</span>
+        <button id="authToggleBtn" class="btn" type="button">Connexion</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero + Direct APK Download -->
+    <section class="hero">
+      <span class="badge pink">Studio Créateur Multi-Plateforme</span>
+      <h1>BlowUp Studio : crée, filme en haute qualité et optimise ta croissance</h1>
+      <p>
+        Utilise l’application directement dans ton navigateur (téléphone ou ordinateur) ou installe la vraie application Android native via GitHub Releases.
+      </p>
+      <div class="hero-actions">
+        <a id="apkDownloadLink" class="btn btn-primary" href="#apk-setup">Télécharger l’APK Android</a>
+        <button id="openTourBtn" class="btn" type="button">Découvrir les 3 étapes</button>
+        <button id="configGithubBtn" class="btn" type="button">Configurer lien GitHub APK</button>
+      </div>
+      <div id="githubConfigBox" class="card hidden" style="margin-top:14px;margin-bottom:0;">
+        <div class="grid-2">
+          <div class="field" style="margin-bottom:0;">
+            <label for="githubRepoInput">Dépôt GitHub (format : utilisateur/nom-du-depot)</label>
+            <input id="githubRepoInput" type="text" placeholder="Ex: moncompte/blowup-studio" />
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px;">
+            <button id="saveGithubRepoBtn" class="btn btn-emerald" type="button">Activer le bouton APK</button>
+          </div>
+        </div>
+        <p id="githubRepoHelp" style="margin:10px 0 0;color:var(--text-muted);font-size:0.85rem;">
+          Dès que tu pousses le code sur GitHub, GitHub Actions compile automatiquement <code>BlowUpStudio-debug.apk</code> dans <strong>Releases → latest</strong>.
+        </p>
+      </div>
+    </section>
+
+    <!-- Simple Email / Username Auth Card -->
+    <section id="authCard" class="card hidden" style="margin-top:16px;">
+      <h2>Connexion / Inscription simple</h2>
+      <p style="color:var(--text-muted);margin-top:0;">
+        Entre simplement un e-mail ou un nom d’utilisateur pour sauvegarder tes scripts et audits sur cet appareil (aucun compte Google d’appareil requis).
+      </p>
+      <div class="grid-3">
+        <div class="field">
+          <label for="loginIdentifier">E-mail ou @pseudo</label>
+          <input id="loginIdentifier" type="text" placeholder="Ex: alex@createur.fr ou @alexpro" />
+        </div>
+        <div class="field">
+          <label for="loginDisplayName">Nom affiché (optionnel)</label>
+          <input id="loginDisplayName" type="text" placeholder="Ex: Alex" />
+        </div>
+        <div style="display:flex;align-items:flex-end;margin-bottom:12px;">
+          <button id="loginSubmitBtn" class="btn btn-primary" type="button" style="width:100%;">Accéder au Studio</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Navigation Tabs -->
+    <nav class="tabs" aria-label="Outils BlowUp Studio">
+      <button class="tab-btn active" data-tab="prompter" type="button">Prompteur &amp; Caméra 8K</button>
+      <button class="tab-btn" data-tab="growth" type="button">Audit &amp; Croissance</button>
+      <button class="tab-btn" data-tab="scripts" type="button">Scripts &amp; Timeline 10 min</button>
+      <button class="tab-btn" data-tab="seo" type="button">SEO &amp; Google SERP</button>
+    </nav>
+
+    <!-- TAB 1: Camera & Teleprompter -->
+    <section id="tab-prompter" class="tab-panel">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <h2 style="margin:0;">Caméra Haute Résolution &amp; Prompteur (jusqu'à 10 min)</h2>
+          <span id="codecBadge" class="badge violet">Codec prêt</span>
+        </div>
+
+        <div id="cameraStatusBanner" class="status-banner hidden" style="margin-bottom:12px;"></div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="cameraSelect">Caméra détectée</label>
+            <select id="cameraSelect"></select>
+          </div>
+          <div class="field">
+            <label for="qualitySelect">Résolution cible (contraintes ideal)</label>
+            <select id="qualitySelect">
+              <option value="auto">Auto Max (meilleure qualité)</option>
+              <option value="8k">Ultra / 8K (7680×4320 si supporté)</option>
+              <option value="4k">4K UHD (3840×2160)</option>
+              <option value="1080p">Full HD (1920×1080)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="maxDurationSelect">Durée max d’enregistrement</label>
+            <select id="maxDurationSelect">
+              <option value="60">1 minute (60s)</option>
+              <option value="180">3 minutes (180s)</option>
+              <option value="300">5 minutes (300s)</option>
+              <option value="600" selected>10 minutes (600s)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="camera-stage">
+          <video id="cameraPreview" playsinline muted autoplay></video>
+          <canvas id="captureCanvas" class="hidden"></canvas>
+          <div class="telemetry-bar">
+            <span id="streamTelemetryText">Caméra inactive — clique sur Activer la caméra</span>
+            <span id="recordTimerText" style="color:var(--pink);font-weight:700;">00:00 / 10:00</span>
+          </div>
+          <div id="prompterOverlay" class="prompter-overlay">Arrête de scroller si tu veux enfin faire décoller tes vues.
+
+Aujourd’hui je te montre la structure exacte en 3 étapes que les plus gros créateurs utilisent.
+
+Enregistre cette vidéo et abonne-toi pour la suite !</div>
+        </div>
+
+        <div class="hero-actions" style="margin-top:14px;">
+          <button id="startCameraBtn" class="btn btn-primary" type="button">Activer la caméra</button>
+          <button id="recordBtn" class="btn btn-coral" type="button" disabled>Enregistrer</button>
+          <button id="scrollToggleBtn" class="btn" type="button">Défiler prompteur</button>
+          <button id="mirrorBtn" class="btn" type="button">Miroir OFF</button>
+          <button id="snapshotBtn" class="btn" type="button" disabled>Capture PNG (Canvas)</button>
+        </div>
+
+        <div class="grid-3" style="margin-top:14px;">
+          <div class="field">
+            <label for="scrollSpeedRange">Vitesse prompteur : <span id="scrollSpeedVal">1.5x</span></label>
+            <input id="scrollSpeedRange" type="range" min="0.5" max="4" step="0.1" value="1.5" />
+          </div>
+          <div class="field">
+            <label for="fontSizeRange">Taille texte : <span id="fontSizeVal">22px</span></label>
+            <input id="fontSizeRange" type="range" min="16" max="36" step="1" value="22" />
+          </div>
+          <div class="field">
+            <label for="prompterTextInput">Texte du prompteur</label>
+            <textarea id="prompterTextInput" rows="2"></textarea>
+          </div>
+        </div>
+
+        <div id="recordedOutputCard" class="status-banner ok hidden" style="margin-top:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <span id="recordedSummaryText">Vidéo prête !</span>
+            <a id="downloadRecordedLink" class="btn btn-emerald" download="BlowUp_Web_Capture.webm">Télécharger la vidéo</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Multi-Platform Growth Audit & Projections -->
+    <section id="tab-growth" class="tab-panel hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <h2 style="margin:0;">Audit Multi-Plateforme &amp; Projections (7 / 30 / 90 jours)</h2>
+          <div style="display:flex;gap:8px;">
+            <button id="loadDemoAuditBtn" class="btn" type="button">Exemple Démo</button>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="auditPlatform">Plateforme</label>
+            <select id="auditPlatform">
+              <option value="TIKTOK">TikTok</option>
+              <option value="YOUTUBE">YouTube (Shorts &amp; Long)</option>
+              <option value="INSTAGRAM">Instagram (Reels &amp; Carrousels)</option>
+              <option value="FACEBOOK">Facebook (Reels &amp; Natif)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="auditHandle">Identifiant / @handle ou URL</label>
+            <input id="auditHandle" type="text" placeholder="@moncompte ou https://tiktok.com/@..." value="@createur.demo" />
+          </div>
+          <div class="field">
+            <label for="auditFollowers">Abonnés actuels (mesure saisie)</label>
+            <input id="auditFollowers" type="number" min="0" value="4200" />
+          </div>
+          <div class="field">
+            <label for="auditAvgViews">Vues moyennes par vidéo</label>
+            <input id="auditAvgViews" type="number" min="100" value="1850" />
+          </div>
+          <div class="field">
+            <label for="auditCadence">Fréquence cible (posts/semaine)</label>
+            <select id="auditCadence">
+              <option value="3">3 contenus / semaine</option>
+              <option value="5" selected>5 contenus / semaine</option>
+              <option value="7">7 contenus / semaine</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="auditDiscipline">Qualité d’exécution : <span id="disciplineVal">80%</span></label>
+            <input id="auditDiscipline" type="range" min="40" max="100" step="5" value="80" />
+          </div>
+        </div>
+
+        <button id="runAuditBtn" class="btn btn-primary" type="button">Calculer l’audit &amp; les projections</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="border-color:rgba(251,113,133,0.45);">
+          <h3 style="color:var(--coral);">AVANT BlowUp Studio</h3>
+          <ul id="beforeList" style="padding-left:18px;color:var(--text-muted);margin:0;"></ul>
+        </div>
+        <div class="card" style="border-color:rgba(16,185,129,0.45);">
+          <h3 style="color:var(--emerald);">APRÈS Plan BlowUp Studio</h3>
+          <ul id="afterList" style="padding-left:18px;margin:0;"></ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Vitesse &amp; Projections de croissance (Estimations algorithmiques)</h3>
+        <p style="color:var(--text-muted);font-size:0.86rem;margin-top:0;">
+          Données saisies par l'utilisateur combinées à un modèle de simulation (aucun accès API privé sans connexion officielle).
+        </p>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Scénario</th>
+                <th>Vitesse / semaine</th>
+                <th>7 jours (Vues / Abos)</th>
+                <th>30 jours (Vues / Abos)</th>
+                <th>90 jours (Vues / Abos)</th>
+              </tr>
+            </thead>
+            <tbody id="projectionTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Scripts & 10-Min Timeline -->
+    <section id="tab-scripts" class="tab-panel hidden">
+      <div class="card">
+        <h2>Planificateur de Script &amp; Timeline jusqu’à 10 minutes</h2>
+        <div class="grid-3">
+          <div class="field">
+            <label for="scriptTopic">Sujet de la vidéo</label>
+            <input id="scriptTopic" type="text" placeholder="Ex: 3 erreurs qui bloquent tes vues TikTok" value="Comment doubler ta rétention vidéo en 2026" />
+          </div>
+          <div class="field">
+            <label for="scriptPlatform">Plateforme</label>
+            <select id="scriptPlatform">
+              <option value="TikTok">TikTok</option>
+              <option value="YouTube">YouTube</option>
+              <option value="Instagram Reels">Instagram Reels</option>
+              <option value="Facebook">Facebook</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="scriptDuration">Durée cible (jusqu’à 10 min)</label>
+            <select id="scriptDuration">
+              <option value="45">45 secondes (Short)</option>
+              <option value="90">1 min 30 (Détaillé)</option>
+              <option value="180">3 minutes (Mini-guide)</option>
+              <option value="300">5 minutes (Masterclass)</option>
+              <option value="600" selected>10 minutes (Format long complet)</option>
+            </select>
+          </div>
+        </div>
+        <div class="hero-actions" style="margin-top:4px;">
+          <button id="buildTimelineBtn" class="btn btn-primary" type="button">Structurer la timeline</button>
+          <button id="sendToPrompterBtn" class="btn btn-emerald" type="button">Envoyer dans le Prompteur</button>
+        </div>
+        <div id="timelineOutput" style="margin-top:16px;display:grid;gap:10px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SEO & Google SERP -->
+    <section id="tab-seo" class="tab-panel hidden">
+      <div class="card">
+        <h2>Simulateur Google SERP &amp; Balisage Schema.org</h2>
+        <div class="grid-2">
+          <div>
+            <div class="field">
+              <label for="serpTitleInput">Titre SEO (50–60 caractères)</label>
+              <input id="serpTitleInput" type="text" maxlength="65" value="BlowUp Studio — Scripts IA, Prompteur 4K & Audit Viral" />
+            </div>
+            <div class="field">
+              <label for="serpDomainInput">Domaine Render / Web</label>
+              <input id="serpDomainInput" type="text" value="blowupstudio.app" />
+            </div>
+            <div class="field">
+              <label for="serpDescInput">Meta-description SERP (130–160 caractères)</label>
+              <textarea id="serpDescInput" rows="3" maxlength="165">Crée des vidéos virales avec BlowUp Studio : scripts &amp; timelines 10 min, prompteur caméra haute résolution, audit TikTok/YouTube/Instagram et export MP4.</textarea>
+            </div>
+          </div>
+          <div>
+            <p style="margin-top:0;color:var(--violet);font-weight:700;">Aperçu en haut de Google SERP</p>
+            <div class="serp-box">
+              <div id="serpPreviewUrl" class="serp-url">https://blowupstudio.app › studio-createur-ia</div>
+              <div id="serpPreviewTitle" class="serp-title">BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral</div>
+              <p id="serpPreviewDesc" class="serp-desc">Crée des vidéos virales avec BlowUp Studio...</p>
+            </div>
+            <div class="hero-actions">
+              <button id="copyJsonLdBtn" class="btn" type="button">Copier JSON-LD VideoObject</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- APK Setup & SEO FAQ Section for Crawlers -->
+    <section id="apk-setup" class="card">
+      <h2>Installer l’application Android + Déployer sur Render</h2>
+      <div class="grid-2">
+        <div>
+          <h3>1. APK Android automatique (GitHub Actions)</h3>
+          <p style="color:var(--text-muted);">
+            Chaque push sur GitHub exécute <code>.github/workflows/build-apk.yml</code> et publie <strong>BlowUpStudio-debug.apk</strong> dans l’onglet <strong>Releases</strong>. Il te suffit d’ouvrir le lien sur ton téléphone et de toucher le fichier APK pour l’installer.
+          </p>
+        </div>
+        <div>
+          <h3>2. Mise en ligne sur Render + SEO SERP</h3>
+          <p style="color:var(--text-muted);">
+            Le fichier <code>render.yaml</code> configure ce dossier <code>seo-web/</code> en tant que <strong>Static Site</strong> gratuit avec <code>sitemap.xml</code>, <code>robots.txt</code>, données structurées Schema.org et <code>.well-known/assetlinks.json</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    BlowUp Studio — Web App Render &amp; Application Android Native (H.264/HEVC MP4, Prompteur 10 min, Audit Social &amp; SEO).
+  </footer>
+
+  <!-- Quick 3-Slide Feature Tour Modal -->
+  <div id="tourModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:50;display:grid;place-items:center;padding:16px;">
+    <div class="card" style="max-width:480px;width:100%;border-color:var(--pink);">
+      <span id="tourStepBadge" class="badge pink">1 / 3</span>
+      <h2 id="tourTitle" style="margin-top:10px;">Création Vidéo &amp; Scripts 10 min</h2>
+      <p id="tourBody" style="color:var(--text-muted);"></p>
+      <div style="display:flex;justify-content:space-between;gap:10px;margin-top:16px;">
+        <button id="closeTourBtn" class="btn" type="button">Fermer</button>
+        <button id="nextTourBtn" class="btn btn-primary" type="button">Suivant</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -3,23 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral</title>
-  <meta name="description" content="Crée des vidéos virales avec BlowUp Studio : version Web (prompteur caméra, planificateur 10 min, simulateur croissance &amp; SEO) et app Android avec Gemini IA et export MP4 H.264/HEVC." />
+  <title>BlowUp Studio — Prompteur Vidéo 4K, Scripts IA &amp; Audit Viral</title>
+  <meta name="description" content="Crée des vidéos virales avec BlowUp Studio : prompteur caméra 4K Android &amp; Web, scripts IA TikTok/Reels/Shorts jusqu'à 10 min, export MP4 H.264/HEVC et audit croissance." />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
-  <link rel="canonical" href="https://blowupstudio.app/" />
-  <link rel="alternate" hreflang="fr" href="https://blowupstudio.app/" />
+  <link rel="canonical" href="https://blowup-studio.onrender.com/" />
+  <link rel="alternate" hreflang="fr" href="https://blowup-studio.onrender.com/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#0b0a10" />
 
   <!-- Open Graph & Social SERP -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BlowUp Studio" />
-  <meta property="og:title" content="BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral" />
+  <meta property="og:title" content="BlowUp Studio — Prompteur Vidéo 4K, Scripts IA &amp; Audit Viral" />
   <meta property="og:description" content="Outils Web instantanés (prompteur caméra, séquences 10 min, simulateur croissance &amp; SERP) et application Android native (Gemini IA + export MP4 H.264/HEVC)." />
-  <meta property="og:url" content="https://blowupstudio.app/" />
+  <meta property="og:url" content="https://blowup-studio.onrender.com/" />
   <meta property="og:locale" content="fr_FR" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral" />
+  <meta name="twitter:title" content="BlowUp Studio — Prompteur Vidéo 4K, Scripts IA &amp; Audit Viral" />
   <meta name="twitter:description" content="Prompteur caméra Web &amp; Android, timelines 10 min, simulateur de croissance, SEO SERP et APK Android avec Gemini IA." />
 
   <link rel="stylesheet" href="/styles.css" />
@@ -30,17 +33,23 @@
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "WebSite",
+        "name": "BlowUp Studio",
+        "url": "https://blowup-studio.onrender.com/",
+        "inLanguage": "fr"
+      },
+      {
         "@type": "SoftwareApplication",
         "name": "BlowUp Studio",
         "operatingSystem": "Android, Web",
         "applicationCategory": "MultimediaApplication",
-        "url": "https://blowupstudio.app/",
+        "url": "https://blowup-studio.onrender.com/",
         "downloadUrl": "https://github.com/Ir-soudo/BLOWuP-sTUDIO/releases/latest/download/BlowUpStudio-debug.apk",
-        "description": "Studio créateur vidéo : outils Web instantanés (prompteur caméra, plans jusqu'à 10 min, simulateur de croissance) et app Android native avec génération Gemini IA et export MP4 H.264/HEVC.",
+        "description": "Studio créateur vidéo : prompteur caméra 4K Web & Android, scripts Gemini IA jusqu'à 10 minutes, export MP4 H.264/HEVC et audit de croissance TikTok/YouTube/Instagram.",
         "inLanguage": "fr",
         "featureList": [
           "Timelines vidéo structurées jusqu'à 10 minutes (génération Gemini IA sur Android, gabarits locaux sur Web)",
-          "Prompteur caméra haute résolution jusqu'à 4K/8K",
+          "Prompteur caméra haute résolution jusqu'à 4K/8K avec mode miroir",
           "Export MP4 H.264 et H.265/HEVC matériel sur Android",
           "Audit et projections de croissance TikTok, YouTube, Instagram et Facebook"
         ]
@@ -62,6 +71,14 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "La version Web fonctionne sans installation avec le prompteur caméra navigateur, les gabarits locaux de timelines 10 min, le simulateur de croissance et l'aperçu Google SERP. L'app Android ajoute l'IA Gemini (scripts, coach vidéo, audit IA), l'assemblage multi-clips et l'export MP4 H.264/HEVC."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "BlowUp Studio permet-il de filmer avec un prompteur sur Android sans filigrane ?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Oui, le prompteur vidéo Android et Web filme en une prise jusqu'à 10 minutes avec réglage de vitesse, taille du texte et mode miroir sans ajouter de filigrane."
             }
           }
         ]
@@ -110,6 +127,13 @@
         >Voir la release GitHub</a>
         <button id="openTourBtn" class="btn" type="button">Découvrir les 3 étapes</button>
       </div>
+      <nav class="seo-nav" aria-label="Guides dédiés BlowUp Studio">
+        <a class="seo-pill active" href="/">Studio Web</a>
+        <a class="seo-pill" href="/prompteur">Guide Prompteur 4K</a>
+        <a class="seo-pill" href="/scripts">Scripts IA TikTok &amp; Reels</a>
+        <a class="seo-pill" href="/croissance">Audit Croissance</a>
+        <a class="seo-pill" href="/seo">SEO Google &amp; SERP</a>
+      </nav>
     </section>
 
     <!-- Simple Local Browser Profile Card -->
@@ -356,7 +380,7 @@ Enregistre cette vidéo et abonne-toi pour la suite !</div>
             </div>
             <div class="field">
               <label for="serpDomainInput">Domaine Render / Web</label>
-              <input id="serpDomainInput" type="text" value="blowupstudio.app" />
+              <input id="serpDomainInput" type="text" value="blowup-studio.onrender.com" />
             </div>
             <div class="field">
               <label for="serpDescInput">Meta-description SERP (130–160 caractères)</label>
@@ -366,7 +390,7 @@ Enregistre cette vidéo et abonne-toi pour la suite !</div>
           <div>
             <p style="margin-top:0;color:var(--violet);font-weight:700;">Aperçu en haut de Google SERP</p>
             <div class="serp-box">
-              <div id="serpPreviewUrl" class="serp-url">https://blowupstudio.app › studio-createur-ia</div>
+              <div id="serpPreviewUrl" class="serp-url">https://blowup-studio.onrender.com › studio-createur-ia</div>
               <div id="serpPreviewTitle" class="serp-title">BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral</div>
               <p id="serpPreviewDesc" class="serp-desc">Crée des vidéos virales avec BlowUp Studio...</p>
             </div>
@@ -378,9 +402,27 @@ Enregistre cette vidéo et abonne-toi pour la suite !</div>
       </div>
     </section>
 
-    <!-- APK Setup & SEO FAQ Section for Crawlers -->
+    <!-- APK Setup & SEO Hub Section for Crawlers -->
     <section id="apk-setup" class="card">
-      <h2>Application Android (Gemini IA + MP4) &amp; Version Web Render</h2>
+      <h2>Application Android (Gemini IA + MP4) &amp; Guides SEO pour Créateurs</h2>
+      <div class="grid-2" style="margin-bottom:14px;">
+        <a class="seo-link-card" href="/prompteur">
+          <h3 style="color:var(--pink);margin-bottom:6px;">Prompteur vidéo 4K Android &amp; Web →</h3>
+          <p style="color:var(--text-muted);margin:0;">Filme face caméra en une prise jusqu'à 10 minutes avec mode miroir, vitesse réglable et export MP4 universel sans filigrane.</p>
+        </a>
+        <a class="seo-link-card" href="/scripts">
+          <h3 style="color:var(--violet);margin-bottom:6px;">Scripts IA TikTok, Reels &amp; Shorts →</h3>
+          <p style="color:var(--text-muted);margin:0;">Structure tes hooks de 3 secondes, boucles de rétention et timelines jusqu'à 10 minutes grâce à Gemini IA.</p>
+        </a>
+        <a class="seo-link-card" href="/croissance">
+          <h3 style="color:var(--emerald);margin-bottom:6px;">Audit de croissance multi-réseaux →</h3>
+          <p style="color:var(--text-muted);margin:0;">Compare ton compte Avant / Après et simule ta progression à 7, 30 et 90 jours sur TikTok, YouTube, Instagram et Facebook.</p>
+        </a>
+        <a class="seo-link-card" href="/seo">
+          <h3 style="color:var(--amber);margin-bottom:6px;">SEO Vidéo &amp; Google SERP →</h3>
+          <p style="color:var(--text-muted);margin:0;">Optimise tes balises meta, données structurées VideoObject JSON-LD et deep links Android App Links.</p>
+        </a>
+      </div>
       <div class="grid-2">
         <div>
           <h3>1. APK Android en 1 clic (GitHub Releases)</h3>
@@ -389,9 +431,9 @@ Enregistre cette vidéo et abonne-toi pour la suite !</div>
           </p>
         </div>
         <div>
-          <h3>2. Version Web instantanée (Render + SEO SERP)</h3>
+          <h3>2. Version Web instantanée (Render Static Site)</h3>
           <p style="color:var(--text-muted);">
-            Ce site statique <code>seo-web/</code> propose le prompteur caméra navigateur, le planificateur de séquences local, le simulateur d’audit social et l’aperçu Google SERP avec <code>sitemap.xml</code>, <code>robots.txt</code> et <code>.well-known/assetlinks.json</code>.
+            Hébergé sur Render Static Site avec <code>sitemap.xml</code>, <code>robots.txt</code>, pages dédiées indexables et <code>.well-known/assetlinks.json</code> pour ouvrir directement l'app Android depuis Google.
           </p>
         </div>
       </div>

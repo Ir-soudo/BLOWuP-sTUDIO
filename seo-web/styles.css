@@ -389,3 +389,45 @@ th {
   color: var(--text-muted);
   font-size: 0.85rem;
 }
+
+.seo-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.seo-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--outline);
+  background: rgba(20, 18, 29, 0.85);
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.seo-pill:hover,
+.seo-pill.active {
+  border-color: var(--pink);
+  color: var(--text);
+}
+
+.seo-link-card {
+  display: block;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--outline);
+  background: var(--surface-elevated);
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.seo-link-card:hover {
+  border-color: var(--violet);
+  transform: translateY(-2px);
+}
+

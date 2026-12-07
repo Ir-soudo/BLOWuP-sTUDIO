@@ -48,6 +48,7 @@
 
                 <data android:scheme="https" />
                 <data android:scheme="http" />
+                <data android:host="blowup-studio.onrender.com" />
                 <data android:host="blowupstudio.app" />
                 <data android:host="www.blowupstudio.app" />
                 <data android:path="/" />

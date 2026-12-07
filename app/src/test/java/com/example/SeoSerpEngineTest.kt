@@ -17,8 +17,8 @@ class SeoSerpEngineTest {
         assertEquals(DeepLinkTarget.COACH, SeoSerpEngine.parseDeepLinkTarget("blowupstudio://coach"))
         assertEquals(DeepLinkTarget.PROMPTER, SeoSerpEngine.parseDeepLinkTarget("https://blowupstudio.app/prompteur"))
         assertEquals(DeepLinkTarget.PUBLISH, SeoSerpEngine.parseDeepLinkTarget("https://blowupstudio.app/publier"))
-        assertEquals(DeepLinkTarget.SEO_HUB, SeoSerpEngine.parseDeepLinkTarget("https://blowupstudio.app/seo"))
-        assertNull(SeoSerpEngine.parseDeepLinkTarget("https://blowupstudio.app/"))
+        assertEquals(DeepLinkTarget.SEO_HUB, SeoSerpEngine.parseDeepLinkTarget("https://blowup-studio.onrender.com/seo"))
+        assertNull(SeoSerpEngine.parseDeepLinkTarget("https://blowup-studio.onrender.com/"))
         assertNull(SeoSerpEngine.parseDeepLinkTarget(null))
     }
 
@@ -32,16 +32,16 @@ class SeoSerpEngineTest {
     fun `buildSerpPreview respects Google SERP title and description limits`() {
         val longTitle = "A".repeat(90)
         val longDesc = "B".repeat(220)
-        val preview = SeoSerpEngine.buildSerpPreview("https://blowupstudio.app", longTitle, longDesc)
+        val preview = SeoSerpEngine.buildSerpPreview("https://blowup-studio.onrender.com", longTitle, longDesc)
         assertEquals(60, preview.title.length)
         assertEquals(160, preview.metaDescription.length)
-        assertTrue(preview.breadcrumbUrl.startsWith("https://blowupstudio.app"))
+        assertTrue(preview.breadcrumbUrl.startsWith("https://blowup-studio.onrender.com"))
     }
 
     @Test
     fun `evaluateAppSeoReadiness scores high and flags missing SHA256`() {
         val (scoreWithoutSha, checksWithoutSha) = SeoSerpEngine.evaluateAppSeoReadiness(
-            domain = "blowupstudio.app",
+            domain = "blowup-studio.onrender.com",
             hasAppLinksManifest = true,
             hasJsonLdSchema = true,
             hasSitemapAndRobots = true,
@@ -51,7 +51,7 @@ class SeoSerpEngineTest {
         assertFalse(checksWithoutSha.first { it.id == "assetlinks" }.passed)
 
         val (scoreWithSha, checksWithSha) = SeoSerpEngine.evaluateAppSeoReadiness(
-            domain = "blowupstudio.app",
+            domain = "blowup-studio.onrender.com",
             hasAppLinksManifest = true,
             hasJsonLdSchema = true,
             hasSitemapAndRobots = true,
@@ -63,19 +63,20 @@ class SeoSerpEngineTest {
 
     @Test
     fun `generated web SEO files include canonical, JSON-LD, sitemap URLs, and Play-compliant ASO`() {
-        val html = SeoSerpEngine.buildLandingHtml("blowupstudio.app")
-        assertTrue(html.contains("<link rel=\"canonical\" href=\"https://blowupstudio.app/\" />"))
+        val html = SeoSerpEngine.buildLandingHtml("blowup-studio.onrender.com")
+        assertTrue(html.contains("<link rel=\"canonical\" href=\"https://blowup-studio.onrender.com/\" />"))
         assertTrue(html.contains("\"@type\": \"SoftwareApplication\""))
         assertTrue(html.contains("\"@type\": \"FAQPage\""))
 
-        val sitemap = SeoSerpEngine.buildSitemapXml("blowupstudio.app")
-        assertTrue(sitemap.contains("<loc>https://blowupstudio.app/scripts</loc>"))
-        assertTrue(sitemap.contains("<loc>https://blowupstudio.app/croissance</loc>"))
-        assertTrue(sitemap.contains("<loc>https://blowupstudio.app/growth</loc>"))
-        assertTrue(sitemap.contains("<loc>https://blowupstudio.app/seo</loc>"))
+        val sitemap = SeoSerpEngine.buildSitemapXml("blowup-studio.onrender.com")
+        assertTrue(sitemap.contains("<loc>https://blowup-studio.onrender.com/</loc>"))
+        assertTrue(sitemap.contains("<loc>https://blowup-studio.onrender.com/prompteur</loc>"))
+        assertTrue(sitemap.contains("<loc>https://blowup-studio.onrender.com/scripts</loc>"))
+        assertTrue(sitemap.contains("<loc>https://blowup-studio.onrender.com/croissance</loc>"))
+        assertTrue(sitemap.contains("<loc>https://blowup-studio.onrender.com/seo</loc>"))
 
-        val robots = SeoSerpEngine.buildRobotsTxt("blowupstudio.app")
-        assertTrue(robots.contains("Sitemap: https://blowupstudio.app/sitemap.xml"))
+        val robots = SeoSerpEngine.buildRobotsTxt("blowup-studio.onrender.com")
+        assertTrue(robots.contains("Sitemap: https://blowup-studio.onrender.com/sitemap.xml"))
 
         val aso = SeoSerpEngine.buildPlayStoreAsoPack()
         assertTrue(aso.titleLengthOk)

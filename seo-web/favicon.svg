@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="BlowUp Studio">
+  <defs>
+    <linearGradient id="blowupGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff2e93" />
+      <stop offset="100%" stop-color="#7c5cff" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#blowupGrad)" />
+  <path d="M41 30h28c14 0 23 7.5 23 19 0 7.6-4.1 13.5-11 16.2 8.7 2.4 13.8 9.2 13.8 18.2 0 12.6-10 20.6-25.2 20.6H41V30zm17 29h10c5.7 0 9-2.8 9-7.4 0-4.7-3.3-7.4-9-7.4H58V59zm0 30.8h11.2c6.7 0 10.6-3 10.6-8.3 0-5.4-3.9-8.5-10.6-8.5H58v16.8z" fill="#160512" />
+</svg>

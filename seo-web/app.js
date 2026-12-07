@@ -72,10 +72,12 @@
     btn.addEventListener('click', () => activateTab(btn.dataset.tab));
   });
 
+  const params = new URLSearchParams(window.location.search);
+  const queryTab = (params.get('tab') || '').toLowerCase();
   const path = window.location.pathname.toLowerCase();
-  if (path.includes('croissance') || path.includes('growth')) activateTab('growth');
-  else if (path.includes('script')) activateTab('scripts');
-  else if (path.includes('seo')) activateTab('seo');
+  if (queryTab === 'growth' || path.includes('croissance') || path.includes('growth')) activateTab('growth');
+  else if (queryTab === 'scripts' || path.includes('script')) activateTab('scripts');
+  else if (queryTab === 'seo' || path.includes('seo')) activateTab('seo');
   else activateTab('prompter');
 
   // --- 3-Slide Interactive Feature Tour ---
@@ -600,7 +602,7 @@
   const copyJsonLdBtn = document.getElementById('copyJsonLdBtn');
 
   function updateSerpPreview() {
-    const dom = (serpDomainInput.value || 'blowupstudio.app').replace(/^https?:\/\//, '').split('/')[0];
+    const dom = (serpDomainInput.value || 'blowup-studio.onrender.com').replace(/^https?:\/\//, '').split('/')[0];
     serpPreviewUrl.textContent = `https://${dom} › studio-createur-ia`;
     serpPreviewTitle.textContent = (serpTitleInput.value || '').slice(0, 60);
     serpPreviewDesc.textContent = (serpDescInput.value || '').slice(0, 160);
@@ -608,7 +610,7 @@
   [serpTitleInput, serpDomainInput, serpDescInput].forEach((el) => el.addEventListener('input', updateSerpPreview));
 
   copyJsonLdBtn.addEventListener('click', async () => {
-    const dom = (serpDomainInput.value || 'blowupstudio.app').replace(/^https?:\/\//, '').split('/')[0];
+    const dom = (serpDomainInput.value || 'blowup-studio.onrender.com').replace(/^https?:\/\//, '').split('/')[0];
     const jsonLd = JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'VideoObject',

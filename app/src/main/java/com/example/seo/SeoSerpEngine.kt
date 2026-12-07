@@ -47,7 +47,7 @@ data class VideoSeoPack(
 
 object SeoSerpEngine {
 
-    const val DEFAULT_DOMAIN = "blowupstudio.app"
+    const val DEFAULT_DOMAIN = "blowup-studio.onrender.com"
     const val DEFAULT_PACKAGE_NAME = "com.aistudio.blowupstudio.k7m2px"
     const val DEFAULT_META_TITLE = "BlowUp Studio — Scripts IA, Prompteur 4K & Audit Viral"
     const val DEFAULT_META_DESCRIPTION =
@@ -229,14 +229,9 @@ object SeoSerpEngine {
         val domain = normalizeDomain(rawDomain)
         val urls = listOf(
             "/" to "1.0",
+            "/prompteur" to "0.9",
             "/scripts" to "0.9",
             "/croissance" to "0.9",
-            "/growth" to "0.8",
-            "/coach" to "0.8",
-            "/prompteur" to "0.9",
-            "/prompter" to "0.8",
-            "/publier" to "0.8",
-            "/publish" to "0.7",
             "/seo" to "0.8"
         )
         val entries = urls.joinToString("\n") { (path, priority) ->

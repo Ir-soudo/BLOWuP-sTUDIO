@@ -9,6 +9,9 @@ services:
       - path: /.well-known/assetlinks.json
         name: Content-Type
         value: application/json
+      - path: /site.webmanifest
+        name: Content-Type
+        value: application/manifest+json
       - path: /sitemap.xml
         name: Content-Type
         value: application/xml
@@ -17,29 +20,29 @@ services:
         value: text/plain
     routes:
       - type: rewrite
+        source: /prompteur
+        destination: /prompteur.html
+      - type: rewrite
         source: /scripts
-        destination: /index.html
+        destination: /scripts.html
       - type: rewrite
         source: /croissance
-        destination: /index.html
-      - type: rewrite
-        source: /growth
-        destination: /index.html
-      - type: rewrite
-        source: /coach
-        destination: /index.html
-      - type: rewrite
-        source: /prompteur
-        destination: /index.html
-      - type: rewrite
-        source: /prompter
-        destination: /index.html
-      - type: rewrite
-        source: /publier
-        destination: /index.html
-      - type: rewrite
-        source: /publish
-        destination: /index.html
+        destination: /croissance.html
       - type: rewrite
         source: /seo
-        destination: /index.html
+        destination: /seo.html
+      - type: redirect
+        source: /prompter
+        destination: /prompteur
+      - type: redirect
+        source: /growth
+        destination: /croissance
+      - type: redirect
+        source: /coach
+        destination: /croissance
+      - type: redirect
+        source: /publier
+        destination: /
+      - type: redirect
+        source: /publish
+        destination: /

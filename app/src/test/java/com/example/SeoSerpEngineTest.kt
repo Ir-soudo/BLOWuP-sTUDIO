@@ -71,6 +71,8 @@ class SeoSerpEngineTest {
         val sitemap = SeoSerpEngine.buildSitemapXml("blowupstudio.app")
         assertTrue(sitemap.contains("<loc>https://blowupstudio.app/scripts</loc>"))
         assertTrue(sitemap.contains("<loc>https://blowupstudio.app/croissance</loc>"))
+        assertTrue(sitemap.contains("<loc>https://blowupstudio.app/growth</loc>"))
+        assertTrue(sitemap.contains("<loc>https://blowupstudio.app/seo</loc>"))
 
         val robots = SeoSerpEngine.buildRobotsTxt("blowupstudio.app")
         assertTrue(robots.contains("Sitemap: https://blowupstudio.app/sitemap.xml"))

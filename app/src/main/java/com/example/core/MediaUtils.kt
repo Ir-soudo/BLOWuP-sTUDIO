@@ -13,9 +13,11 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
+import androidx.core.content.FileProvider
 import com.example.data.model.SocialPlatform
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -283,29 +285,36 @@ suspend fun assembleVideoClips(
 
         onProgress(0.94f, "Exportation vers la galerie Films...")
         val outName = "BlowUp_Timeline_${System.currentTimeMillis()}.mp4"
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, outName)
-            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val finalUri: Uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, outName)
+                put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
                 put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/BlowUpStudio")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
-        }
-        val resolver = context.contentResolver
-        val finalUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-            ?: throw IllegalStateException("Impossible de créer le fichier vidéo final dans la galerie.")
+            val resolver = context.contentResolver
+            val insertedUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Impossible de créer le fichier vidéo final dans la galerie.")
 
-        resolver.openOutputStream(finalUri)?.use { out ->
-            tempFile.inputStream().use { input ->
-                input.copyTo(out)
-            }
-        } ?: throw IllegalStateException("Impossible d'écrire la vidéo finale.")
+            resolver.openOutputStream(insertedUri)?.use { out ->
+                tempFile.inputStream().use { input ->
+                    input.copyTo(out)
+                }
+            } ?: throw IllegalStateException("Impossible d'écrire la vidéo finale.")
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val publishValues = ContentValues().apply {
                 put(MediaStore.Video.Media.IS_PENDING, 0)
             }
-            resolver.update(finalUri, publishValues, null, null)
+            resolver.update(insertedUri, publishValues, null, null)
+            insertedUri
+        } else {
+            val moviesDir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir
+            if (!moviesDir.exists()) moviesDir.mkdirs()
+            val target = File(moviesDir, outName)
+            tempFile.inputStream().use { input ->
+                target.outputStream().use { out -> input.copyTo(out) }
+            }
+            getShareableFileUri(context, target)
         }
 
         onProgress(1f, "Assemblage terminé !")
@@ -365,6 +374,24 @@ fun copyTextToClipboard(context: Context, label: String, text: String) {
     clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
+fun getShareableFileUri(context: Context, file: File): Uri {
+    return runCatching {
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }.getOrElse {
+        Uri.fromFile(file)
+    }
+}
+
+fun ensureShareableUri(context: Context, uri: Uri): Uri {
+    if (uri.scheme.equals("file", ignoreCase = true)) {
+        val filePath = uri.path
+        if (!filePath.isNullOrBlank()) {
+            return getShareableFileUri(context, File(filePath))
+        }
+    }
+    return uri
+}
+
 fun shareVideoToPlatform(
     context: Context,
     videoUri: Uri?,
@@ -375,10 +402,12 @@ fun shareVideoToPlatform(
         copyTextToClipboard(context, "Légende BlowUp Studio", caption)
     }
 
+    val safeUri = videoUri?.let { ensureShareableUri(context, it) }
     val baseIntent = Intent(Intent.ACTION_SEND).apply {
-        if (videoUri != null) {
+        if (safeUri != null) {
             type = "video/*"
-            putExtra(Intent.EXTRA_STREAM, videoUri)
+            putExtra(Intent.EXTRA_STREAM, safeUri)
+            clipData = ClipData.newRawUri("Vidéo BlowUp Studio", safeUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } else {
             type = "text/plain"
@@ -405,8 +434,9 @@ fun shareVideoToPlatform(
 }
 
 fun openVideoInPlayer(context: Context, videoUri: Uri) {
+    val safeUri = ensureShareableUri(context, videoUri)
     val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(videoUri, "video/*")
+        setDataAndType(safeUri, "video/*")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     try {

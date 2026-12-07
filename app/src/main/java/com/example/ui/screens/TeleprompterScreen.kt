@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,6 +16,7 @@ import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
@@ -54,6 +56,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.Hd
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -108,6 +111,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.core.ensureShareableUri
 import com.example.core.openVideoInPlayer
 import com.example.data.model.CameraQualityPreset
 import com.example.data.model.ViralScript
@@ -126,6 +130,7 @@ import com.example.ui.viewmodel.UiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 
 private const val TAG = "TeleprompterScreen"
 private val RECORD_DURATION_LIMITS_SEC = listOf(60, 180, 300, 600) // Jusqu'à 10 minutes (600s)
@@ -205,6 +210,7 @@ fun TeleprompterScreen(
     var showCameraSettingsDialog by remember { mutableStateOf(false) }
     var showScriptPicker by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
+    var showNoAudioConfirmDialog by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
     var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
@@ -397,22 +403,29 @@ fun TeleprompterScreen(
             return
         }
         val fileName = "BlowUp_${System.currentTimeMillis()}.mp4"
-        val contentValues = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        var pending = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val contentValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
                 put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/BlowUpStudio")
             }
+            val mediaStoreOptions = MediaStoreOutputOptions.Builder(
+                context.contentResolver,
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            )
+                .setContentValues(contentValues)
+                .setDurationLimitMillis(maxRecordDurationSec * 1000L)
+                .build()
+            capture.output.prepareRecording(context, mediaStoreOptions)
+        } else {
+            val moviesDir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir
+            if (!moviesDir.exists()) moviesDir.mkdirs()
+            val outputFile = File(moviesDir, fileName)
+            val fileOptions = FileOutputOptions.Builder(outputFile)
+                .setDurationLimitMillis(maxRecordDurationSec * 1000L)
+                .build()
+            capture.output.prepareRecording(context, fileOptions)
         }
-        val mediaStoreOptions = MediaStoreOutputOptions.Builder(
-            context.contentResolver,
-            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        )
-            .setContentValues(contentValues)
-            .setDurationLimitMillis(maxRecordDurationSec * 1000L)
-            .build()
-
-        var pending = capture.output.prepareRecording(context, mediaStoreOptions)
         if (hasAudioPermission) {
             pending = pending.withAudioEnabled()
         }
@@ -434,7 +447,7 @@ fun TeleprompterScreen(
                     activeRecording = null
                     val reachedLimit = event.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
                     if (!event.hasError() || reachedLimit) {
-                        val savedUri = event.outputResults.outputUri
+                        val savedUri = ensureShareableUri(context, event.outputResults.outputUri)
                         lastRecordedUri = savedUri
                         onVideoSaved(savedUri, recordedDurationMs)
                         if (reachedLimit) {
@@ -446,6 +459,18 @@ fun TeleprompterScreen(
                     }
                 }
             }
+        }
+    }
+
+    fun launchCountdownAndRecord() {
+        scope.launch {
+            for (c in 3 downTo 1) {
+                countdownValue = c
+                delay(850L)
+            }
+            countdownValue = 0
+            scrollState.scrollTo(0)
+            startActualRecording()
         }
     }
 
@@ -679,6 +704,39 @@ fun TeleprompterScreen(
                     }
                 }
             }
+
+            if (!hasAudioPermission) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = ViralAmber.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, ViralAmber.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !isRecording) {
+                            permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                        }
+                        .testTag("mic_permission_warning_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MicOff,
+                            contentDescription = "Micro désactivé",
+                            tint = ViralAmber,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Micro refusé : la vidéo sera filmée sans son. Appuie ici pour l'autoriser.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ViralAmber,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
         }
 
         // Teleprompter glass box positioned below telemetry bar
@@ -870,16 +928,10 @@ fun TeleprompterScreen(
                             .clickable(enabled = countdownValue == 0 && cameraErrorMessage == null) {
                                 if (isRecording) {
                                     activeRecording?.stop()
+                                } else if (!hasAudioPermission) {
+                                    showNoAudioConfirmDialog = true
                                 } else {
-                                    scope.launch {
-                                        for (c in 3 downTo 1) {
-                                            countdownValue = c
-                                            delay(850L)
-                                        }
-                                        countdownValue = 0
-                                        scrollState.scrollTo(0)
-                                        startActualRecording()
-                                    }
+                                    launchCountdownAndRecord()
                                 }
                             }
                             .testTag("record_video_button")
@@ -1000,6 +1052,48 @@ fun TeleprompterScreen(
             dismissButton = {
                 TextButton(onClick = { showEditDialog = false }) {
                     Text("Annuler", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
+    }
+
+    if (showNoAudioConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showNoAudioConfirmDialog = false },
+            containerColor = StudioSurface,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.MicOff,
+                    contentDescription = null,
+                    tint = ViralAmber
+                )
+            },
+            title = { Text("Micro non autorisé") },
+            text = {
+                Text(
+                    text = "Sans accès au microphone, cette prise vidéo sera enregistrée sans aucun son. Veux-tu autoriser le micro avant de filmer ?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showNoAudioConfirmDialog = false
+                        permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                    }
+                ) {
+                    Text("Autoriser le micro", color = BlowPink, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showNoAudioConfirmDialog = false
+                        launchCountdownAndRecord()
+                    }
+                ) {
+                    Text("Filmer sans son", color = ViralAmber)
                 }
             }
         )

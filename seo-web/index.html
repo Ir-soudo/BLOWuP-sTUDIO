@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral</title>
-  <meta name="description" content="Crée des vidéos virales avec BlowUp Studio : scripts &amp; timelines 10 min, prompteur caméra haute résolution, audit TikTok/YouTube/Instagram, SEO SERP et APK Android." />
+  <meta name="description" content="Crée des vidéos virales avec BlowUp Studio : version Web (prompteur caméra, planificateur 10 min, simulateur croissance &amp; SEO) et app Android avec Gemini IA et export MP4 H.264/HEVC." />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
   <link rel="canonical" href="https://blowupstudio.app/" />
   <link rel="alternate" hreflang="fr" href="https://blowupstudio.app/" />
@@ -13,14 +13,14 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BlowUp Studio" />
   <meta property="og:title" content="BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral" />
-  <meta property="og:description" content="Studio créateur sur Web &amp; Android : prompteur caméra haute résolution, plans jusqu'à 10 min, audit TikTok/YouTube/Instagram/Facebook et SEO SERP." />
+  <meta property="og:description" content="Outils Web instantanés (prompteur caméra, séquences 10 min, simulateur croissance &amp; SERP) et application Android native (Gemini IA + export MP4 H.264/HEVC)." />
   <meta property="og:url" content="https://blowupstudio.app/" />
   <meta property="og:locale" content="fr_FR" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="BlowUp Studio — Scripts IA, Prompteur 4K &amp; Audit Viral" />
-  <meta name="twitter:description" content="Studio créateur sur Web &amp; Android : prompteur caméra, timelines 10 min, audit social et SEO SERP." />
+  <meta name="twitter:description" content="Prompteur caméra Web &amp; Android, timelines 10 min, simulateur de croissance, SEO SERP et APK Android avec Gemini IA." />
 
   <link rel="stylesheet" href="/styles.css" />
 
@@ -35,13 +35,14 @@
         "operatingSystem": "Android, Web",
         "applicationCategory": "MultimediaApplication",
         "url": "https://blowupstudio.app/",
-        "description": "Studio créateur vidéo sur Web et Android : générateur de timelines jusqu'à 10 minutes, prompteur caméra haute résolution, audit TikTok/YouTube/Instagram/Facebook et export MP4.",
+        "downloadUrl": "https://github.com/Ir-soudo/BLOWuP-sTUDIO/releases/latest/download/BlowUpStudio-debug.apk",
+        "description": "Studio créateur vidéo : outils Web instantanés (prompteur caméra, plans jusqu'à 10 min, simulateur de croissance) et app Android native avec génération Gemini IA et export MP4 H.264/HEVC.",
         "inLanguage": "fr",
         "featureList": [
-          "Timelines vidéo structurées jusqu'à 10 minutes",
+          "Timelines vidéo structurées jusqu'à 10 minutes (génération Gemini IA sur Android, gabarits locaux sur Web)",
           "Prompteur caméra haute résolution jusqu'à 4K/8K",
-          "Export MP4 H.264 et H.265/HEVC sur Android",
-          "Audit de croissance TikTok, YouTube, Instagram et Facebook"
+          "Export MP4 H.264 et H.265/HEVC matériel sur Android",
+          "Audit et projections de croissance TikTok, YouTube, Instagram et Facebook"
         ]
       },
       {
@@ -52,15 +53,15 @@
             "name": "Comment installer BlowUp Studio sur téléphone Android ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Cliquez sur Télécharger l'APK Android (généré automatiquement via GitHub Actions), ouvrez le fichier BlowUpStudio-debug.apk sur votre téléphone et autorisez l'installation."
+              "text": "Touchez le bouton Télécharger l'APK Android (publié automatiquement via GitHub Releases), ouvrez le fichier BlowUpStudio-debug.apk sur votre téléphone et confirmez l'installation."
             }
           },
           {
             "@type": "Question",
-            "name": "Puis-je utiliser BlowUp Studio directement dans mon navigateur ?",
+            "name": "Quelle est la différence entre la version Web et l'application Android ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Oui, la version web hébergée sur Render permet d'utiliser le prompteur caméra jusqu'à 10 minutes, le planificateur de séquences, l'audit de croissance multi-plateforme et l'aperçu Google SERP sans rien installer."
+              "text": "La version Web fonctionne sans installation avec le prompteur caméra navigateur, les gabarits locaux de timelines 10 min, le simulateur de croissance et l'aperçu Google SERP. L'app Android ajoute l'IA Gemini (scripts, coach vidéo, audit IA), l'assemblage multi-clips et l'export MP4 H.264/HEVC."
             }
           }
         ]
@@ -79,45 +80,43 @@
       </div>
       <div id="userChipArea" style="display:flex;align-items:center;gap:8px;">
         <span id="activeUserLabel" class="badge violet">Invité</span>
-        <button id="authToggleBtn" class="btn" type="button">Connexion</button>
+        <button id="authToggleBtn" class="btn" type="button">Session locale</button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- Hero + Direct APK Download -->
+    <!-- Hero + Direct 1-Click APK Download -->
     <section class="hero">
-      <span class="badge pink">Studio Créateur Multi-Plateforme</span>
-      <h1>BlowUp Studio : crée, filme en haute qualité et optimise ta croissance</h1>
+      <span class="badge pink">Studio Créateur • Web &amp; APK Android</span>
+      <h1>BlowUp Studio : filme au prompteur, structure tes vidéos et accélère ta croissance</h1>
       <p>
-        Utilise l’application directement dans ton navigateur (téléphone ou ordinateur) ou installe la vraie application Android native via GitHub Releases.
+        Utilise les outils Web directement dans ton navigateur (prompteur caméra, planificateur de séquences, simulateur de croissance &amp; SEO) ou installe l’application <strong>Android native</strong> en 1 clic pour débloquer l’<strong>IA Gemini</strong> et l’<strong>export MP4 H.264/HEVC</strong>.
       </p>
       <div class="hero-actions">
-        <a id="apkDownloadLink" class="btn btn-primary" href="#apk-setup">Télécharger l’APK Android</a>
+        <a
+          id="apkDownloadLink"
+          class="btn btn-primary"
+          href="https://github.com/Ir-soudo/BLOWuP-sTUDIO/releases/latest/download/BlowUpStudio-debug.apk"
+          download="BlowUpStudio-debug.apk"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Télécharger l’APK Android (1 clic)</a>
+        <a
+          class="btn"
+          href="https://github.com/Ir-soudo/BLOWuP-sTUDIO/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Voir la release GitHub</a>
         <button id="openTourBtn" class="btn" type="button">Découvrir les 3 étapes</button>
-        <button id="configGithubBtn" class="btn" type="button">Configurer lien GitHub APK</button>
-      </div>
-      <div id="githubConfigBox" class="card hidden" style="margin-top:14px;margin-bottom:0;">
-        <div class="grid-2">
-          <div class="field" style="margin-bottom:0;">
-            <label for="githubRepoInput">Dépôt GitHub (format : utilisateur/nom-du-depot)</label>
-            <input id="githubRepoInput" type="text" placeholder="Ex: moncompte/blowup-studio" />
-          </div>
-          <div style="display:flex;align-items:flex-end;gap:8px;">
-            <button id="saveGithubRepoBtn" class="btn btn-emerald" type="button">Activer le bouton APK</button>
-          </div>
-        </div>
-        <p id="githubRepoHelp" style="margin:10px 0 0;color:var(--text-muted);font-size:0.85rem;">
-          Dès que tu pousses le code sur GitHub, GitHub Actions compile automatiquement <code>BlowUpStudio-debug.apk</code> dans <strong>Releases → latest</strong>.
-        </p>
       </div>
     </section>
 
-    <!-- Simple Email / Username Auth Card -->
+    <!-- Simple Local Browser Profile Card -->
     <section id="authCard" class="card hidden" style="margin-top:16px;">
-      <h2>Connexion / Inscription simple</h2>
+      <h2>Session locale sur ce navigateur</h2>
       <p style="color:var(--text-muted);margin-top:0;">
-        Entre simplement un e-mail ou un nom d’utilisateur pour sauvegarder tes scripts et audits sur cet appareil (aucun compte Google d’appareil requis).
+        Entre simplement un e-mail ou un nom d’utilisateur pour enregistrer tes réglages localement dans ce navigateur (sans compte Google ni envoi serveur).
       </p>
       <div class="grid-3">
         <div class="field">
@@ -308,7 +307,10 @@ Enregistre cette vidéo et abonne-toi pour la suite !</div>
     <!-- TAB 3: Scripts & 10-Min Timeline -->
     <section id="tab-scripts" class="tab-panel hidden">
       <div class="card">
-        <h2>Planificateur de Script &amp; Timeline jusqu’à 10 minutes</h2>
+        <h2>Planificateur de Script &amp; Timeline jusqu’à 10 minutes (Gabarits Web)</h2>
+        <p style="color:var(--text-muted);margin-top:0;font-size:0.88rem;">
+          La version Web génère une structure locale rapide par gabarits ; la rédaction complète par <strong>Gemini IA</strong> est disponible dans l’application Android.
+        </p>
         <div class="grid-3">
           <div class="field">
             <label for="scriptTopic">Sujet de la vidéo</label>
@@ -378,18 +380,18 @@ Enregistre cette vidéo et abonne-toi pour la suite !</div>
 
     <!-- APK Setup & SEO FAQ Section for Crawlers -->
     <section id="apk-setup" class="card">
-      <h2>Installer l’application Android + Déployer sur Render</h2>
+      <h2>Application Android (Gemini IA + MP4) &amp; Version Web Render</h2>
       <div class="grid-2">
         <div>
-          <h3>1. APK Android automatique (GitHub Actions)</h3>
+          <h3>1. APK Android en 1 clic (GitHub Releases)</h3>
           <p style="color:var(--text-muted);">
-            Chaque push sur GitHub exécute <code>.github/workflows/build-apk.yml</code> et publie <strong>BlowUpStudio-debug.apk</strong> dans l’onglet <strong>Releases</strong>. Il te suffit d’ouvrir le lien sur ton téléphone et de toucher le fichier APK pour l’installer.
+            Chaque mise à jour sur <code>Ir-soudo/BLOWuP-sTUDIO</code> compile automatiquement <strong>BlowUpStudio-debug.apk</strong> via GitHub Actions. Touche simplement le bouton ci-dessus depuis ton téléphone pour l’installer et profiter de Gemini IA + export MP4 matériel.
           </p>
         </div>
         <div>
-          <h3>2. Mise en ligne sur Render + SEO SERP</h3>
+          <h3>2. Version Web instantanée (Render + SEO SERP)</h3>
           <p style="color:var(--text-muted);">
-            Le fichier <code>render.yaml</code> configure ce dossier <code>seo-web/</code> en tant que <strong>Static Site</strong> gratuit avec <code>sitemap.xml</code>, <code>robots.txt</code>, données structurées Schema.org et <code>.well-known/assetlinks.json</code>.
+            Ce site statique <code>seo-web/</code> propose le prompteur caméra navigateur, le planificateur de séquences local, le simulateur d’audit social et l’aperçu Google SERP avec <code>sitemap.xml</code>, <code>robots.txt</code> et <code>.well-known/assetlinks.json</code>.
           </p>
         </div>
       </div>

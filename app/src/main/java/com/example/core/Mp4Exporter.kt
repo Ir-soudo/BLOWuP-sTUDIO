@@ -593,7 +593,7 @@ private suspend fun writeTempMp4ToDeviceStorage(
         tempFile.inputStream().use { input ->
             target.outputStream().use { out -> input.copyTo(out) }
         }
-        return@withContext target.toUri() to "Stockage App • Movies/$fileName"
+        return@withContext getShareableFileUri(context, target) to "Stockage App • Movies/$fileName"
     }
 }
 

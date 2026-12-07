@@ -231,9 +231,13 @@ object SeoSerpEngine {
             "/" to "1.0",
             "/scripts" to "0.9",
             "/croissance" to "0.9",
+            "/growth" to "0.8",
             "/coach" to "0.8",
             "/prompteur" to "0.9",
-            "/publier" to "0.8"
+            "/prompter" to "0.8",
+            "/publier" to "0.8",
+            "/publish" to "0.7",
+            "/seo" to "0.8"
         )
         val entries = urls.joinToString("\n") { (path, priority) ->
             val loc = if (path == "/") "https://$domain/" else "https://$domain$path"

@@ -2,6 +2,7 @@ package com.example.auth
 
 import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
+import android.os.Build
 import android.util.Base64
 import android.util.Patterns
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
+import java.security.NoSuchAlgorithmException
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.UUID
@@ -44,6 +46,100 @@ sealed interface SessionState {
     data object Loading : SessionState
     data object SignedOut : SessionState
     data class SignedIn(val user: LocalUserSession) : SessionState
+}
+
+internal interface Base64Codec {
+    fun encode(bytes: ByteArray): String
+    fun decode(encoded: String): ByteArray
+}
+
+internal object AndroidBase64Codec : Base64Codec {
+    override fun encode(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
+    override fun decode(encoded: String): ByteArray = Base64.decode(encoded, Base64.NO_WRAP)
+}
+
+internal object PasswordHasher {
+    private const val HASH_VERSION_PREFIX = "v2"
+    private const val ALG_SHA256 = "PBKDF2WithHmacSHA256"
+    private const val ALG_SHA1 = "PBKDF2WithHmacSHA1"
+    const val LEGACY_ITERATIONS = 10_000
+    const val CURRENT_ITERATIONS = 120_000
+    private const val HASH_BITS = 256
+
+    fun selectAlgorithm(sdkInt: Int = Build.VERSION.SDK_INT): String {
+        // Sur Android 7.0 / 7.1 (API 24-25), PBKDF2WithHmacSHA256 est absent : repli sur SHA1.
+        // sdkInt == 0 correspond aux tests JVM purs où SHA256 est disponible.
+        return if (sdkInt == 0 || sdkInt >= Build.VERSION_CODES.O) ALG_SHA256 else ALG_SHA1
+    }
+
+    fun hashPassword(
+        password: String,
+        salt: ByteArray,
+        preferredAlg: String = selectAlgorithm(),
+        iterations: Int = CURRENT_ITERATIONS,
+        codec: Base64Codec = AndroidBase64Codec
+    ): String {
+        val (effectiveAlg, derived) = deriveWithFallback(password, salt, preferredAlg, iterations)
+        val encoded = codec.encode(derived)
+        return "$HASH_VERSION_PREFIX$$effectiveAlg$$iterations$$encoded"
+    }
+
+    fun verifyPassword(
+        password: String,
+        salt: ByteArray,
+        storedHash: String,
+        codec: Base64Codec = AndroidBase64Codec
+    ): Boolean {
+        if (storedHash.startsWith("$HASH_VERSION_PREFIX$")) {
+            val parts = storedHash.split("$")
+            if (parts.size != 4) return false
+            val alg = parts[1]
+            val iterations = parts[2].toIntOrNull()?.takeIf { it in 1_000..1_000_000 } ?: return false
+            val expectedBytes = runCatching { codec.decode(parts[3]) }.getOrNull()
+                ?: return false
+            val actualBytes = runCatching {
+                deriveExact(password, salt, alg, iterations)
+            }.getOrNull() ?: return false
+            return MessageDigest.isEqual(actualBytes, expectedBytes)
+        }
+
+        val expectedLegacy = runCatching { codec.decode(storedHash) }.getOrNull()
+            ?: return false
+        val actualLegacy = deriveWithFallback(
+            password = password,
+            salt = salt,
+            preferredAlg = selectAlgorithm(),
+            iterations = LEGACY_ITERATIONS
+        ).second
+        return MessageDigest.isEqual(actualLegacy, expectedLegacy)
+    }
+
+    private fun deriveWithFallback(
+        password: String,
+        salt: ByteArray,
+        preferredAlg: String,
+        iterations: Int
+    ): Pair<String, ByteArray> {
+        return try {
+            preferredAlg to deriveExact(password, salt, preferredAlg, iterations)
+        } catch (_: NoSuchAlgorithmException) {
+            ALG_SHA1 to deriveExact(password, salt, ALG_SHA1, iterations)
+        }
+    }
+
+    private fun deriveExact(
+        password: String,
+        salt: ByteArray,
+        algorithm: String,
+        iterations: Int
+    ): ByteArray {
+        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, HASH_BITS)
+        return try {
+            SecretKeyFactory.getInstance(algorithm).generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+    }
 }
 
 class LocalAuthManager(
@@ -127,7 +223,7 @@ class LocalAuthManager(
                 }
 
                 val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
-                val hash = pbkdf2(password, salt)
+                val encodedHash = PasswordHasher.hashPassword(password, salt)
                 val now = System.currentTimeMillis()
                 val uid = UUID.randomUUID().toString()
 
@@ -137,7 +233,7 @@ class LocalAuthManager(
                     emailOrUsername = cleanIdentifier,
                     displayName = resolvedName,
                     passwordSaltBase64 = Base64.encodeToString(salt, Base64.NO_WRAP),
-                    passwordHashBase64 = Base64.encodeToString(hash, Base64.NO_WRAP),
+                    passwordHashBase64 = encodedHash,
                     createdAtMs = now
                 )
                 userDao.insertAccount(account)
@@ -196,10 +292,7 @@ class LocalAuthManager(
                     ?: throw IllegalArgumentException("Identifiant ou mot de passe incorrect.")
 
                 val salt = Base64.decode(account.passwordSaltBase64, Base64.NO_WRAP)
-                val expectedHash = Base64.decode(account.passwordHashBase64, Base64.NO_WRAP)
-                val actualHash = pbkdf2(password, salt)
-
-                if (!MessageDigest.isEqual(actualHash, expectedHash)) {
+                if (!PasswordHasher.verifyPassword(password, salt, account.passwordHashBase64)) {
                     throw IllegalArgumentException("Identifiant ou mot de passe incorrect.")
                 }
 
@@ -228,18 +321,7 @@ class LocalAuthManager(
         }
     }
 
-    private fun pbkdf2(password: String, salt: ByteArray): ByteArray {
-        val spec = PBEKeySpec(password.toCharArray(), salt, PBKDF2_ITERATIONS, HASH_BITS)
-        return try {
-            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        } finally {
-            spec.clearPassword()
-        }
-    }
-
     private companion object {
         const val SALT_BYTES = 16
-        const val PBKDF2_ITERATIONS = 10_000
-        const val HASH_BITS = 256
     }
 }

@@ -3,7 +3,6 @@
 
   // --- Simple Local Account Session (Email / Username) ---
   const STORAGE_USER_KEY = 'blowup_web_user';
-  const STORAGE_REPO_KEY = 'blowup_github_repo';
 
   const activeUserLabel = document.getElementById('activeUserLabel');
   const authToggleBtn = document.getElementById('authToggleBtn');
@@ -11,6 +10,9 @@
   const loginIdentifier = document.getElementById('loginIdentifier');
   const loginDisplayName = document.getElementById('loginDisplayName');
   const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+
+  const DEFAULT_GITHUB_REPO = 'Ir-soudo/BLOWuP-sTUDIO';
+  const DIRECT_APK_URL = `https://github.com/${DEFAULT_GITHUB_REPO}/releases/latest/download/BlowUpStudio-debug.apk`;
 
   function refreshUserUi() {
     const saved = localStorage.getItem(STORAGE_USER_KEY);
@@ -21,7 +23,7 @@
       authCard.classList.add('hidden');
     } else {
       activeUserLabel.textContent = 'Invité';
-      authToggleBtn.textContent = 'Connexion';
+      authToggleBtn.textContent = 'Session locale';
     }
   }
 
@@ -44,39 +46,14 @@
   });
   refreshUserUi();
 
-  // --- GitHub APK Download Link Config ---
+  // --- Direct 1-Click GitHub Releases APK Link ---
   const apkDownloadLink = document.getElementById('apkDownloadLink');
-  const configGithubBtn = document.getElementById('configGithubBtn');
-  const githubConfigBox = document.getElementById('githubConfigBox');
-  const githubRepoInput = document.getElementById('githubRepoInput');
-  const saveGithubRepoBtn = document.getElementById('saveGithubRepoBtn');
-
-  function applyGithubRepo(repoSlug) {
-    const clean = (repoSlug || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
-    if (clean && clean.includes('/')) {
-      apkDownloadLink.href = `https://github.com/${clean}/releases/latest/download/BlowUpStudio-debug.apk`;
-      apkDownloadLink.textContent = 'Télécharger BlowUpStudio.apk';
-      apkDownloadLink.target = '_blank';
-      apkDownloadLink.rel = 'noopener noreferrer';
-      githubRepoInput.value = clean;
-    }
+  if (apkDownloadLink) {
+    apkDownloadLink.href = DIRECT_APK_URL;
+    apkDownloadLink.setAttribute('download', 'BlowUpStudio-debug.apk');
+    apkDownloadLink.target = '_blank';
+    apkDownloadLink.rel = 'noopener noreferrer';
   }
-
-  const savedRepo = localStorage.getItem(STORAGE_REPO_KEY);
-  if (savedRepo) applyGithubRepo(savedRepo);
-
-  configGithubBtn.addEventListener('click', () => {
-    githubConfigBox.classList.toggle('hidden');
-  });
-
-  saveGithubRepoBtn.addEventListener('click', () => {
-    const slug = (githubRepoInput.value || '').trim();
-    if (slug.includes('/')) {
-      localStorage.setItem(STORAGE_REPO_KEY, slug);
-      applyGithubRepo(slug);
-      githubConfigBox.classList.add('hidden');
-    }
-  });
 
   // --- Interactive Tabs & Deep-Link Route Mapping ---
   const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));

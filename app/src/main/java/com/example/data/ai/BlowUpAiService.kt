@@ -21,6 +21,7 @@ import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ResponseStoppedException
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.ThinkingLevel
@@ -33,6 +34,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import kotlin.math.ceil
 
@@ -42,7 +44,7 @@ private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
 private const val PRIMARY_TIMEOUT_MS = 28_000L
 private const val FALLBACK_TIMEOUT_MS = 40_000L
 
-private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:404|429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
 private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "unavailable",
@@ -54,6 +56,9 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "rate limit",
     "too many requests",
     "deadline exceeded",
+    "not found",
+    "model not found",
+    "unknown model",
 )
 
 class BlowUpAiService {
@@ -219,7 +224,7 @@ class BlowUpAiService {
         generationConfig = generationConfig {
             responseMimeType = "application/json"
             responseSchema = schema
-            maxOutputTokens = 4096
+            maxOutputTokens = 8192
             thinkingConfig = thinkingConfig {
                 thinkingLevel = level
             }
@@ -251,19 +256,20 @@ class BlowUpAiService {
     private val primaryAccountAuditModel by lazy { buildModel(PRIMARY_MODEL, ThinkingLevel.LOW, accountAuditSchema) }
     private val fallbackAccountAuditModel by lazy { buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, accountAuditSchema) }
 
-    private fun isTransientAiFailure(e: Exception): Boolean {
-        if (e is RequestTimeoutException || e is QuotaExceededException) {
+    private fun isFailoverEligibleFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException || e is ResponseStoppedException) {
             return true
         }
+        val message = e.message.orEmpty().lowercase()
+        if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+            return false
+        }
         if (e is ServerException) {
-            val message = e.message.orEmpty().lowercase()
-            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
-                return false
-            }
             return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
                 TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
         }
-        return false
+        return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
+            TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
     }
 
     private suspend fun <T> runWithFallback(
@@ -279,12 +285,30 @@ class BlowUpAiService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (!isTransientAiFailure(e)) {
+            if (!isFailoverEligibleFailure(e)) {
                 throw e
             }
-            Log.w(TAG, "Primary model hit transient error; falling back", e)
+            Log.w(TAG, "Primary model hit failover-eligible error; falling back", e)
         }
         return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+    }
+
+    private suspend fun collectJsonOnce(
+        model: GenerativeModel,
+        input: Content
+    ): JSONObject {
+        val buffer = StringBuilder()
+        model.generateContentStream(input).collect { chunk ->
+            val delta = chunk.text
+            if (!delta.isNullOrEmpty()) {
+                buffer.append(delta)
+            }
+        }
+        val raw = buffer.toString().trim()
+        if (raw.isBlank()) {
+            throw JSONException("Empty JSON response from AI model")
+        }
+        return JSONObject(raw)
     }
 
     private suspend fun streamJson(
@@ -292,20 +316,22 @@ class BlowUpAiService {
         fallback: GenerativeModel,
         input: Content
     ): JSONObject {
-        val raw = runWithFallback(primary, fallback) { model ->
-            val buffer = StringBuilder()
-            model.generateContentStream(input).collect { chunk ->
-                val delta = chunk.text
-                if (!delta.isNullOrEmpty()) {
-                    buffer.append(delta)
-                }
+        try {
+            return runWithFallback(primary, fallback) { model ->
+                collectJsonOnce(model, input)
             }
-            buffer.toString()
+        } catch (e: JSONException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Truncated or invalid AI JSON response; retrying with fallback model", e)
+            return try {
+                withTimeout(FALLBACK_TIMEOUT_MS) {
+                    collectJsonOnce(fallback, input)
+                }
+            } catch (retryErr: JSONException) {
+                Log.e(TAG, "Fallback model also returned invalid JSON", retryErr)
+                throw IllegalStateException("Réponse IA incomplète. Réessaie dans un instant.", retryErr)
+            }
         }
-        if (raw.isBlank()) {
-            throw IllegalStateException("L'IA n'a renvoyé aucune réponse. Réessaie.")
-        }
-        return JSONObject(raw)
     }
 
     /**
@@ -352,7 +378,7 @@ class BlowUpAiService {
             boundedDuration <= 300 -> 8
             else -> 12 // 10 minutes => 12 séquences de ~50s (ou 30-50s)
         }
-        val batchSize = 3
+        val batchSize = 2
         val totalBatches = ceil(targetSequenceCount / batchSize.toDouble()).toInt()
         val totalSteps = 1 + totalBatches
 
@@ -487,7 +513,7 @@ class BlowUpAiService {
 
         val combinedBody = orderedSequences.joinToString("\n\n") { seq ->
             "[Séquence ${seq.index} • ${seq.durationSec}s — ${seq.title}]\n${seq.spokenText}"
-        }.take(6000)
+        }.take(24000)
 
         return ViralScript(
             userId = userId,
@@ -546,7 +572,7 @@ class BlowUpAiService {
         val title = json.optString("title", topic).take(160)
         val hooks = json.optStringList("hooks").take(3).ifEmpty { listOf(title) }
         val hashtags = json.optStringList("hashtags").take(10)
-        val body = json.optString("body", "").take(6000)
+        val body = json.optString("body", "").take(12000)
         val tips = json.optString("filmingTips", "Cadrage poitrine, bonne lumière, rythme dynamique.").take(2000)
 
         return ViralScript(
@@ -806,8 +832,8 @@ class BlowUpAiService {
             .coerceIn(0.4, 25.0)
 
         val overall = json.optInt("overallScore", 62).coerceIn(15, 96)
-        val projectedAfter = json.optInt("projectedPostAuditScore", (overall + 24).coerceAtMost(94))
-            .coerceIn((overall + 8).coerceAtMost(96), 98)
+        val projectedAfter = json.optInt("projectedPostAuditScore", overall)
+            .coerceIn(0, 100)
 
         return AccountAuditResult(
             userId = userId,

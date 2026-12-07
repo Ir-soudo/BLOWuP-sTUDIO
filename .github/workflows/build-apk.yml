@@ -25,10 +25,16 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Decode debug keystore
+      - name: Decode or generate debug keystore
         run: |
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
+          else
+            echo "debug.keystore.base64 absent : génération d'un debug.keystore de secours."
+            keytool -genkeypair -v -keystore debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
       - name: Set up Android SDK

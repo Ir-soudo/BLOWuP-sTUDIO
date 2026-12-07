@@ -13,10 +13,12 @@ import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.DynamicRange
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
 import androidx.core.content.ContextCompat
 import com.example.data.model.CameraQualityPreset
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -87,38 +89,37 @@ private fun collectValidatedVideoSizes(
     } catch (_: Exception) {
         emptySet()
     }
-    if (recorderOutputSizes.isEmpty()) return emptyList()
 
     val validSizes = mutableListOf<Size>()
-    if (camIdInt == null) {
-        // Caméra externe non numérique : s'appuie sur les tailles MediaRecorder déclarées
-        return recorderOutputSizes.toList()
-    }
-
-    for (q in CHECKED_PROFILE_QUALITIES) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val all = CamcorderProfile.getAll(cameraId, q) ?: continue
-                for (vp in all.videoProfiles) {
-                    val mime = vp.mediaType
-                    val isSupportedMime = mime.equals(MediaFormat.MIMETYPE_VIDEO_AVC, ignoreCase = true) ||
-                        mime.equals(MediaFormat.MIMETYPE_VIDEO_HEVC, ignoreCase = true)
-                    val size = Size(vp.width, vp.height)
-                    if (isSupportedMime && vp.width >= 320 && vp.height >= 240 && size in recorderOutputSizes) {
+    if (camIdInt != null) {
+        for (q in CHECKED_PROFILE_QUALITIES) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val all = CamcorderProfile.getAll(cameraId, q) ?: continue
+                    for (vp in all.videoProfiles) {
+                        val size = Size(vp.width, vp.height)
+                        if (vp.width >= 320 && vp.height >= 240 &&
+                            (recorderOutputSizes.isEmpty() || size in recorderOutputSizes)
+                        ) {
+                            validSizes.add(size)
+                        }
+                    }
+                } else if (CamcorderProfile.hasProfile(camIdInt, q)) {
+                    val p = CamcorderProfile.get(camIdInt, q)
+                    val size = Size(p.videoFrameWidth, p.videoFrameHeight)
+                    if (p.videoFrameWidth >= 320 && p.videoFrameHeight >= 240 &&
+                        (recorderOutputSizes.isEmpty() || size in recorderOutputSizes)
+                    ) {
                         validSizes.add(size)
                     }
                 }
-            } else if (CamcorderProfile.hasProfile(camIdInt, q)) {
-                val p = CamcorderProfile.get(camIdInt, q)
-                val isSupportedCodec = p.videoCodec == MediaRecorder.VideoEncoder.H264 ||
-                    p.videoCodec == MediaRecorder.VideoEncoder.HEVC
-                val size = Size(p.videoFrameWidth, p.videoFrameHeight)
-                if (isSupportedCodec && p.videoFrameWidth >= 320 && p.videoFrameHeight >= 240 && size in recorderOutputSizes) {
-                    validSizes.add(size)
-                }
+            } catch (_: Exception) {
             }
-        } catch (_: Exception) {
         }
+    }
+
+    if (validSizes.isEmpty() && recorderOutputSizes.isNotEmpty()) {
+        validSizes.addAll(recorderOutputSizes.filter { it.width >= 320 && it.height >= 240 })
     }
     return validSizes.distinct()
 }
@@ -141,9 +142,10 @@ fun enumerateCameraDevices(cameraProvider: ProcessCameraProvider): List<CameraDe
             else -> "Caméra $camId"
         }
 
-        // Validation directe via Camera2 + CamcorderProfile sans appeler Recorder.getVideoCapabilities()
-        // afin d'éviter l'erreur logcat CapabilitiesByQuality sur les caméras sans EncoderProfiles valides.
         val validVideoSizes = collectValidatedVideoSizes(cam2, camId)
+        val hasRecorderQualities = runCatching {
+            Recorder.getVideoCapabilities(info).getSupportedQualities(DynamicRange.SDR).isNotEmpty()
+        }.getOrDefault(false)
 
         val cam2MaxPreviewSize = try {
             val map = cam2?.getCameraCharacteristic(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
@@ -171,7 +173,7 @@ fun enumerateCameraDevices(cameraProvider: ProcessCameraProvider): List<CameraDe
             maxResolution = maxRes,
             supportsUhd4k = supports4k,
             supports8k = supports8k,
-            hasVideoEncoderProfiles = validVideoSizes.isNotEmpty(),
+            hasVideoEncoderProfiles = hasRecorderQualities || validVideoSizes.isNotEmpty(),
             maxFps = maxFps
         )
     }

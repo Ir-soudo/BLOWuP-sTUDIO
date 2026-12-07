@@ -111,6 +111,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.core.FallbackMp4CameraRecorder
 import com.example.core.ensureShareableUri
 import com.example.core.openVideoInPlayer
 import com.example.data.model.CameraQualityPreset
@@ -216,6 +217,7 @@ fun TeleprompterScreen(
     var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
     var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    var activeFallbackRecorder by remember { mutableStateOf<FallbackMp4CameraRecorder?>(null) }
 
     // TextureView (COMPATIBLE) évite les artefacts graphiques / « grouillements » SurfaceView sous Compose
     val previewView = remember(context) {
@@ -245,6 +247,10 @@ fun TeleprompterScreen(
             if (isRecording) {
                 try {
                     activeRecording?.stop()
+                } catch (_: Exception) {
+                }
+                try {
+                    activeFallbackRecorder?.stop()
                 } catch (_: Exception) {
                 }
             }
@@ -284,55 +290,50 @@ fun TeleprompterScreen(
             var fallbackNotice: String? = null
             var boundCapture: VideoCapture<Recorder>? = null
 
-            if (chosenCam.hasVideoEncoderProfiles) {
-                fun bindWithPreset(preset: CameraQualityPreset, applyTargetBitrate: Boolean): VideoCapture<Recorder> {
-                    val recorderBuilder = Recorder.Builder()
-                        .setQualitySelector(buildQualitySelectorForPreset(preset))
-                    if (applyTargetBitrate && preset.targetBitrateBps != null) {
-                        recorderBuilder.setTargetVideoEncodingBitRate(preset.targetBitrateBps)
-                    }
-                    val capture = VideoCapture.withOutput(recorderBuilder.build())
-                    provider.unbindAll()
-                    provider.bindToLifecycle(
-                        lifecycleOwner,
-                        selector,
-                        preview,
-                        capture
-                    )
-                    return capture
+            fun bindWithPreset(preset: CameraQualityPreset, applyTargetBitrate: Boolean): VideoCapture<Recorder> {
+                val recorderBuilder = Recorder.Builder()
+                    .setQualitySelector(buildQualitySelectorForPreset(preset))
+                if (applyTargetBitrate && preset.targetBitrateBps != null) {
+                    recorderBuilder.setTargetVideoEncodingBitRate(preset.targetBitrateBps)
                 }
+                val capture = VideoCapture.withOutput(recorderBuilder.build())
+                provider.unbindAll()
+                provider.bindToLifecycle(
+                    lifecycleOwner,
+                    selector,
+                    preview,
+                    capture
+                )
+                return capture
+            }
 
-                boundCapture = try {
-                    bindWithPreset(qualityPreset, applyTargetBitrate = true)
-                } catch (e: IllegalArgumentException) {
-                    Log.w(TAG, "Overconstrained camera config ($qualityPreset); falling back cleanly", e)
-                    fallbackNotice = "Contrainte ${qualityPreset.label} non supportée sur ce capteur : bascule auto."
-                    try {
-                        val fallbackRecorder = Recorder.Builder()
-                            .setQualitySelector(
-                                QualitySelector.fromOrderedList(
-                                    listOf(Quality.FHD, Quality.HD, Quality.SD),
-                                    FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
-                                )
+            boundCapture = try {
+                bindWithPreset(qualityPreset, applyTargetBitrate = true)
+            } catch (e: Exception) {
+                Log.w(TAG, "Primary VideoCapture bind failed ($qualityPreset); trying universal qualities", e)
+                try {
+                    val fallbackRecorder = Recorder.Builder()
+                        .setQualitySelector(
+                            QualitySelector.fromOrderedList(
+                                listOf(Quality.HIGHEST, Quality.FHD, Quality.HD, Quality.SD, Quality.LOWEST),
+                                FallbackStrategy.lowerQualityOrHigherThan(Quality.LOWEST)
                             )
-                            .build()
-                        val fallbackCapture = VideoCapture.withOutput(fallbackRecorder)
-                        provider.unbindAll()
-                        provider.bindToLifecycle(lifecycleOwner, selector, preview, fallbackCapture)
-                        fallbackCapture
-                    } catch (inner: Exception) {
-                        Log.w(TAG, "VideoCapture unavailable; falling back to Preview-only", inner)
-                        fallbackNotice = "Aperçu actif (enregistrement vidéo indisponible sur ce capteur)"
-                        provider.unbindAll()
-                        provider.bindToLifecycle(lifecycleOwner, selector, preview)
-                        null
+                        )
+                        .build()
+                    val fallbackCapture = VideoCapture.withOutput(fallbackRecorder)
+                    provider.unbindAll()
+                    provider.bindToLifecycle(lifecycleOwner, selector, preview, fallbackCapture)
+                    if (qualityPreset != CameraQualityPreset.AUTO_MAX) {
+                        fallbackNotice = "Contrainte ${qualityPreset.label} ajustée automatiquement sur ce capteur."
                     }
+                    fallbackCapture
+                } catch (inner: Exception) {
+                    Log.w(TAG, "Hardware VideoCapture unavailable; enabling Preview MP4 compatibility recorder", inner)
+                    fallbackNotice = "Mode compatibilité MP4 actif (caméra virtuelle)"
+                    provider.unbindAll()
+                    provider.bindToLifecycle(lifecycleOwner, selector, preview)
+                    null
                 }
-            } else {
-                // Caméra virtuelle sans EncoderProfiles : on évite Recorder/VideoCapture pour prévenir
-                // toute erreur CapabilitiesByQuality et garder un aperçu fluide sans scintillement.
-                provider.bindToLifecycle(lifecycleOwner, selector, preview)
-                fallbackNotice = "Mode aperçu (aucun encodeur vidéo matériel sur cette caméra)"
             }
 
             videoCapture = boundCapture
@@ -358,9 +359,9 @@ fun TeleprompterScreen(
                 width = width,
                 height = height,
                 fps = chosenCam.maxFps.coerceAtMost(60),
-                codecLabel = if (boundCapture != null) "MP4 H.264/AAC" else "Aperçu seul",
+                codecLabel = if (boundCapture != null) "MP4 H.264/AAC" else "MP4 Compatibilité",
                 isCappedBelow8k = cappedBelow8k,
-                canRecordVideo = boundCapture != null,
+                canRecordVideo = true,
                 capNotice = capMessage
             )
         } catch (e: CancellationException) {
@@ -384,6 +385,10 @@ fun TeleprompterScreen(
             } catch (_: Exception) {
             }
             try {
+                activeFallbackRecorder?.release()
+            } catch (_: Exception) {
+            }
+            try {
                 cameraProviderRef?.unbindAll()
             } catch (_: Exception) {
             }
@@ -398,10 +403,41 @@ fun TeleprompterScreen(
     }
 
     fun startActualRecording() {
-        val capture = videoCapture ?: run {
-            onNotify("Enregistrement indisponible : cette caméra virtuelle n'expose aucun encodeur vidéo matériel.")
+        val capture = videoCapture
+        if (capture == null) {
+            isScrolling = true
+            isRecording = true
+            recordedDurationMs = 0L
+            recordedBytes = 0L
+            val recorder = FallbackMp4CameraRecorder(
+                context = context,
+                previewView = previewView,
+                recordAudio = hasAudioPermission,
+                maxDurationSec = maxRecordDurationSec,
+                onStatus = { durMs, bytes ->
+                    recordedDurationMs = durMs
+                    recordedBytes = bytes
+                },
+                onFinished = { result, reachedLimit ->
+                    isRecording = false
+                    isScrolling = false
+                    activeFallbackRecorder = null
+                    result.onSuccess { savedUri ->
+                        lastRecordedUri = savedUri
+                        onVideoSaved(savedUri, recordedDurationMs)
+                        if (reachedLimit) {
+                            onNotify("Limite de ${maxRecordDurationSec / 60} min atteinte : vidéo sauvegardée !")
+                        }
+                    }.onFailure { err ->
+                        onNotify("Erreur d'enregistrement vidéo : ${err.localizedMessage ?: "encodeur indisponible"}")
+                    }
+                }
+            )
+            activeFallbackRecorder = recorder
+            recorder.start()
             return
         }
+
         val fileName = "BlowUp_${System.currentTimeMillis()}.mp4"
         var pending = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val contentValues = ContentValues().apply {
@@ -928,6 +964,7 @@ fun TeleprompterScreen(
                             .clickable(enabled = countdownValue == 0 && cameraErrorMessage == null) {
                                 if (isRecording) {
                                     activeRecording?.stop()
+                                    activeFallbackRecorder?.stop()
                                 } else if (!hasAudioPermission) {
                                     showNoAudioConfirmDialog = true
                                 } else {

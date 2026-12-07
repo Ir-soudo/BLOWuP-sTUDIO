@@ -2,6 +2,7 @@ package com.example
 
 import android.media.MediaFormat
 import androidx.media3.common.MimeTypes
+import com.example.core.FallbackMp4CameraRecorder
 import com.example.core.Mp4ExportCodec
 import com.example.core.Mp4ResolutionTarget
 import com.example.core.SourceVideoInfo
@@ -64,5 +65,14 @@ class Mp4ExporterHelpersTest {
             isAndroidMp4Compatible = true
         )
         assertEquals("1920×1080 • H.264 / AAC", info.codecSummary())
+    }
+
+    @Test
+    fun `FallbackMp4CameraRecorder aligns encoder dimensions to multiples of 16`() {
+        val (w, h) = FallbackMp4CameraRecorder.computeAlignedEncoderSize(1080, 2340, maxDim = 720)
+        assertEquals(0, w % 16)
+        assertEquals(0, h % 16)
+        assertTrue(w >= 320 && h >= 240)
+        assertTrue(maxOf(w, h) <= 720)
     }
 }

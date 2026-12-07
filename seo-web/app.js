@@ -254,11 +254,44 @@
     hideCameraBanner();
     stopCurrentStream();
 
+    const videoTarget = buildVideoConstraints();
+    const attempts = [
+      { constraints: { video: videoTarget, audio: true }, label: 'requested-av', hasAudio: true },
+      { constraints: { video: videoTarget, audio: false }, label: 'requested-video-only', hasAudio: false },
+      { constraints: { video: { facingMode: { ideal: 'user' } }, audio: true }, label: 'basic-av', hasAudio: true },
+      { constraints: { video: { facingMode: { ideal: 'user' } }, audio: false }, label: 'basic-video-only', hasAudio: false },
+      { constraints: { video: true, audio: false }, label: 'minimal-video-only', hasAudio: false }
+    ];
+
+    let stream = null;
+    let usedAttempt = null;
+    let lastError = null;
+
+    for (const attempt of attempts) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(attempt.constraints);
+        usedAttempt = attempt;
+        break;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    if (!stream || !usedAttempt) {
+      const errName = lastError ? lastError.name : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        showCameraBanner('Permission caméra refusée. Autorise l’accès caméra dans les réglages de ton navigateur.', 'error');
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        showCameraBanner('Aucune caméra détectée sur cet appareil ou ce navigateur.', 'error');
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+        showCameraBanner('Caméra déjà utilisée par une autre application ou onglet.', 'error');
+      } else {
+        showCameraBanner(`Impossible d’ouvrir la caméra : ${lastError ? lastError.message : 'erreur inconnue'}`, 'error');
+      }
+      return;
+    }
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: buildVideoConstraints(),
-        audio: true
-      });
       currentStream = stream;
       cameraPreview.playsInline = true;
       cameraPreview.muted = true;
@@ -275,40 +308,25 @@
       const actualW = cameraPreview.videoWidth || settings.width || 1280;
       const actualH = cameraPreview.videoHeight || settings.height || 720;
       const actualFps = settings.frameRate ? Math.round(settings.frameRate) : 30;
+      const hasAudioTrack = stream.getAudioTracks().length > 0;
 
       // Sync offscreen canvas dimensions strictly with actual stream metadata
       captureCanvas.width = actualW;
       captureCanvas.height = actualH;
 
-      streamTelemetryText.textContent = `${actualW}×${actualH} @ ${actualFps} fps`;
-      if ((qualitySelect.value === '8k' || qualitySelect.value === 'auto') && actualW < 7680) {
+      streamTelemetryText.textContent = `${actualW}×${actualH} @ ${actualFps} fps${hasAudioTrack ? '' : ' • Sans micro'}`;
+      if (!hasAudioTrack) {
+        showCameraBanner('Caméra active sans microphone (micro absent ou refusé). La vidéo sera filmée sans son.', 'warn');
+      } else if (usedAttempt.label !== 'requested-av') {
+        showCameraBanner(`Résolution demandée non supportée : bascule automatique en ${actualW}×${actualH}.`, 'warn');
+      } else if ((qualitySelect.value === '8k' || qualitySelect.value === 'auto') && actualW < 7680) {
         showCameraBanner(`Flux actif en ${actualW}×${actualH} (capteur/navigateur plafonné sous la 8K).`, 'warn');
       }
       recordBtn.disabled = false;
       snapshotBtn.disabled = false;
       await refreshCameraList();
-    } catch (err) {
-      if (err.name === 'OverconstrainedError') {
-        showCameraBanner('Résolution demandée refusée : bascule automatique en standard.', 'warn');
-        try {
-          const fallback = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-          currentStream = fallback;
-          cameraPreview.playsInline = true;
-          cameraPreview.muted = true;
-          cameraPreview.srcObject = fallback;
-          await cameraPreview.play();
-          recordBtn.disabled = false;
-          snapshotBtn.disabled = false;
-        } catch (fallbackErr) {
-          showCameraBanner(`Erreur caméra : ${fallbackErr.message}`, 'error');
-        }
-      } else if (err.name === 'NotAllowedError') {
-        showCameraBanner('Permission caméra/micro refusée. Autorise l’accès dans ton navigateur.', 'error');
-      } else if (err.name === 'NotFoundError') {
-        showCameraBanner('Aucune caméra détectée sur cet appareil.', 'error');
-      } else {
-        showCameraBanner(`Impossible d’ouvrir la caméra : ${err.message}`, 'error');
-      }
+    } catch (playErr) {
+      showCameraBanner(`Erreur d’affichage caméra : ${playErr.message}`, 'error');
     }
   }
 

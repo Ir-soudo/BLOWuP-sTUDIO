@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics
 import android.media.CamcorderProfile
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaRecorder
 import android.os.Build
@@ -44,17 +46,33 @@ data class CameraTelemetry(
     val codecLabel: String,
     val isCappedBelow8k: Boolean,
     val canRecordVideo: Boolean,
-    val capNotice: String?
+    val capNotice: String?,
+    val hardwareErrorReason: String? = null
 )
 
-private val CHECKED_PROFILE_QUALITIES = intArrayOf(
-    CamcorderProfile.QUALITY_LOW,
-    CamcorderProfile.QUALITY_HIGH,
-    CamcorderProfile.QUALITY_480P,
-    CamcorderProfile.QUALITY_720P,
-    CamcorderProfile.QUALITY_1080P,
-    CamcorderProfile.QUALITY_2160P
+data class HardwareVideoSupport(
+    val hasCameraEncoderProfiles: Boolean,
+    val hasMediaCodecAvcEncoder: Boolean,
+    val hasMediaCodecAacEncoder: Boolean,
+    val avcEncoderName: String?,
+    val isHardwareAcceleratedAvc: Boolean,
+    val diagnosticReason: String?
 )
+
+private val CHECKED_PROFILE_QUALITIES = buildList {
+    add(CamcorderProfile.QUALITY_LOW)
+    add(CamcorderProfile.QUALITY_HIGH)
+    add(CamcorderProfile.QUALITY_480P)
+    add(CamcorderProfile.QUALITY_720P)
+    add(CamcorderProfile.QUALITY_1080P)
+    add(CamcorderProfile.QUALITY_2160P)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        add(CamcorderProfile.QUALITY_2K)
+        add(CamcorderProfile.QUALITY_QHD)
+        add(CamcorderProfile.QUALITY_4KDCI)
+        add(CamcorderProfile.QUALITY_8KUHD)
+    }
+}.toIntArray()
 
 suspend fun awaitCameraProvider(context: Context): ProcessCameraProvider =
     suspendCancellableCoroutine { cont ->
@@ -91,30 +109,28 @@ private fun collectValidatedVideoSizes(
     }
 
     val validSizes = mutableListOf<Size>()
-    if (camIdInt != null) {
-        for (q in CHECKED_PROFILE_QUALITIES) {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val all = CamcorderProfile.getAll(cameraId, q) ?: continue
-                    for (vp in all.videoProfiles) {
-                        val size = Size(vp.width, vp.height)
-                        if (vp.width >= 320 && vp.height >= 240 &&
-                            (recorderOutputSizes.isEmpty() || size in recorderOutputSizes)
-                        ) {
-                            validSizes.add(size)
-                        }
-                    }
-                } else if (CamcorderProfile.hasProfile(camIdInt, q)) {
-                    val p = CamcorderProfile.get(camIdInt, q)
-                    val size = Size(p.videoFrameWidth, p.videoFrameHeight)
-                    if (p.videoFrameWidth >= 320 && p.videoFrameHeight >= 240 &&
+    for (q in CHECKED_PROFILE_QUALITIES) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val all = CamcorderProfile.getAll(cameraId, q) ?: continue
+                for (vp in all.videoProfiles) {
+                    val size = Size(vp.width, vp.height)
+                    if (vp.width >= 320 && vp.height >= 240 &&
                         (recorderOutputSizes.isEmpty() || size in recorderOutputSizes)
                     ) {
                         validSizes.add(size)
                     }
                 }
-            } catch (_: Exception) {
+            } else if (camIdInt != null && CamcorderProfile.hasProfile(camIdInt, q)) {
+                val p = CamcorderProfile.get(camIdInt, q)
+                val size = Size(p.videoFrameWidth, p.videoFrameHeight)
+                if (p.videoFrameWidth >= 320 && p.videoFrameHeight >= 240 &&
+                    (recorderOutputSizes.isEmpty() || size in recorderOutputSizes)
+                ) {
+                    validSizes.add(size)
+                }
             }
+        } catch (_: Exception) {
         }
     }
 
@@ -196,6 +212,20 @@ fun buildCameraSelectorForId(cameraId: String?): CameraSelector {
         .build()
 }
 
+@OptIn(ExperimentalCamera2Interop::class)
+fun findCameraInfoById(
+    cameraProvider: ProcessCameraProvider,
+    cameraId: String
+): CameraInfo? {
+    return cameraProvider.availableCameraInfos.firstOrNull { info ->
+        try {
+            Camera2CameraInfo.from(info).cameraId == cameraId
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
+
 fun buildQualitySelectorForPreset(preset: CameraQualityPreset): QualitySelector {
     val ordered = when (preset) {
         CameraQualityPreset.AUTO_MAX,
@@ -227,3 +257,91 @@ fun buildQualitySelectorForPreset(preset: CameraQualityPreset): QualitySelector 
         FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
     )
 }
+
+fun orderCameraCandidates(
+    cameras: List<CameraDeviceOption>,
+    preferredCameraId: String?
+): List<CameraDeviceOption> {
+    if (cameras.isEmpty()) return emptyList()
+    val preferred = cameras.firstOrNull { it.cameraId == preferredCameraId }
+    val frontWithProfiles = cameras.filter {
+        it.lensFacing == CameraSelector.LENS_FACING_FRONT && it.hasVideoEncoderProfiles
+    }
+    val anyWithProfiles = cameras.filter { it.hasVideoEncoderProfiles }
+    val fronts = cameras.filter { it.lensFacing == CameraSelector.LENS_FACING_FRONT }
+    return buildList {
+        if (preferred != null) add(preferred)
+        addAll(frontWithProfiles)
+        addAll(anyWithProfiles)
+        addAll(fronts)
+        addAll(cameras)
+    }.distinctBy { it.cameraId }
+}
+
+fun classifyEncoderSupport(
+    hasCameraProfiles: Boolean,
+    avcEncoders: List<Pair<String, Boolean>>,
+    hasAacEncoder: Boolean
+): HardwareVideoSupport {
+    val preferredAvc = avcEncoders.firstOrNull { it.second } ?: avcEncoders.firstOrNull()
+    val hasAvc = preferredAvc != null
+    val diagnostic = when {
+        !hasCameraProfiles && !hasAvc ->
+            "CameraProvider n'expose aucun profil EncoderProfiles et aucun encodeur H.264 (MediaCodec) n'est présent."
+        !hasCameraProfiles ->
+            "Aucun profil CamcorderProfile/EncoderProfiles exposé par le capteur"
+        !hasAvc ->
+            "Aucun encodeur vidéo H.264 (MediaCodec) disponible sur cet appareil."
+        else -> null
+    }
+    return HardwareVideoSupport(
+        hasCameraEncoderProfiles = hasCameraProfiles,
+        hasMediaCodecAvcEncoder = hasAvc,
+        hasMediaCodecAacEncoder = hasAacEncoder,
+        avcEncoderName = preferredAvc?.first,
+        isHardwareAcceleratedAvc = preferredAvc?.second == true,
+        diagnosticReason = diagnostic
+    )
+}
+
+fun inspectHardwareVideoSupport(cameraInfo: CameraInfo?): HardwareVideoSupport {
+    val hasCameraProfiles = if (cameraInfo != null) {
+        runCatching {
+            Recorder.getVideoCapabilities(cameraInfo).getSupportedQualities(DynamicRange.SDR).isNotEmpty()
+        }.getOrDefault(false)
+    } else {
+        false
+    }
+
+    val codecInfos = runCatching {
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.toList()
+    }.getOrDefault(emptyList())
+
+    val avcEncoders = codecInfos.mapNotNull { info ->
+        if (!info.isEncoder) return@mapNotNull null
+        val supportsAvc = info.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_AVC, ignoreCase = true) }
+        if (!supportsAvc) return@mapNotNull null
+        info.name to isHardwareCodec(info)
+    }
+
+    val hasAacEncoder = codecInfos.any { info ->
+        info.isEncoder && info.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_AUDIO_AAC, ignoreCase = true) }
+    }
+
+    return classifyEncoderSupport(
+        hasCameraProfiles = hasCameraProfiles,
+        avcEncoders = avcEncoders,
+        hasAacEncoder = hasAacEncoder
+    )
+}
+
+private fun isHardwareCodec(info: MediaCodecInfo): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        info.isHardwareAccelerated
+    } else {
+        val name = info.name.lowercase()
+        !name.startsWith("omx.google.") && !name.startsWith("c2.android.")
+    }
+}
+
+

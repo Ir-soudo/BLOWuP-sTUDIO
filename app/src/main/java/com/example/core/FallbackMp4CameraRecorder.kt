@@ -9,6 +9,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -38,19 +39,44 @@ import kotlin.math.roundToInt
 
 private const val FALLBACK_REC_TAG = "FallbackMp4Recorder"
 
+class HardwareEncoderUnavailableException(
+    message: String,
+    cause: Throwable? = null
+) : IllegalStateException(message, cause)
+
 /**
- * Enregistreur MP4 de secours basé sur PreviewView + MediaCodec H.264/AAC + MediaMuxer.
- * Permet de filmer un vrai fichier MP4 même sur une caméra virtuelle ou un émulateur
- * n'exposant aucun profil matériel pour CameraX VideoCapture.
+ * Enregistreur MP4 de secours basé sur PreviewView/TextureView + MediaCodec H.264/AAC + MediaMuxer.
+ * Permet de filmer un vrai fichier MP4 même sur une caméra virtuelle ou un appareil
+ * dont CameraProvider n'expose aucun profil matériel pour VideoCapture.
  */
 class FallbackMp4CameraRecorder(
     private val context: Context,
-    private val previewView: PreviewView,
+    private val sourceWidthProvider: () -> Int,
+    private val sourceHeightProvider: () -> Int,
+    private val captureBitmap: () -> Bitmap?,
     private val recordAudio: Boolean,
     private val maxDurationSec: Int,
     private val onStatus: (durationMs: Long, bytesWritten: Long) -> Unit,
     private val onFinished: (Result<Uri>, reachedLimit: Boolean) -> Unit
 ) {
+    constructor(
+        context: Context,
+        previewView: PreviewView,
+        recordAudio: Boolean,
+        maxDurationSec: Int,
+        onStatus: (durationMs: Long, bytesWritten: Long) -> Unit,
+        onFinished: (Result<Uri>, reachedLimit: Boolean) -> Unit
+    ) : this(
+        context = context,
+        sourceWidthProvider = { previewView.width },
+        sourceHeightProvider = { previewView.height },
+        captureBitmap = { previewView.bitmap },
+        recordAudio = recordAudio,
+        maxDurationSec = maxDurationSec,
+        onStatus = onStatus,
+        onFinished = onFinished
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val running = AtomicBoolean(false)
     private val stopRequested = AtomicBoolean(false)
@@ -61,8 +87,8 @@ class FallbackMp4CameraRecorder(
     fun start() {
         if (!running.compareAndSet(false, true)) return
 
-        val previewW = previewView.width.coerceAtLeast(360)
-        val previewH = previewView.height.coerceAtLeast(640)
+        val previewW = sourceWidthProvider().coerceAtLeast(360)
+        val previewH = sourceHeightProvider().coerceAtLeast(640)
         val (encW, encH) = computeAlignedEncoderSize(previewW, previewH)
 
         mainJob = scope.launch {
@@ -146,15 +172,12 @@ class FallbackMp4CameraRecorder(
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
 
-        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        var inputSurface: Surface? = null
+        val (encoder, inputSurface) = openConfiguredAvcEncoder(format)
         var muxer: MediaMuxer? = null
         var muxerStarted = false
         var trackIndex = -1
 
         try {
-            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            inputSurface = encoder.createInputSurface()
             encoder.start()
 
             muxer = MediaMuxer(targetFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
@@ -211,7 +234,7 @@ class FallbackMp4CameraRecorder(
                 }
 
                 val frameBitmap: Bitmap? = withContext(Dispatchers.Main) {
-                    runCatching { previewView.bitmap }.getOrNull()
+                    runCatching { captureBitmap() }.getOrNull()
                 }
 
                 if (frameBitmap != null) {
@@ -245,8 +268,51 @@ class FallbackMp4CameraRecorder(
             runCatching { muxer?.release() }
             runCatching { encoder.stop() }
             runCatching { encoder.release() }
-            runCatching { inputSurface?.release() }
+            runCatching { inputSurface.release() }
         }
+    }
+
+    private fun openConfiguredAvcEncoder(format: MediaFormat): Pair<MediaCodec, Surface> {
+        var lastError: Throwable? = null
+        try {
+            val defaultEnc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            try {
+                defaultEnc.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                val surface = defaultEnc.createInputSurface()
+                return defaultEnc to surface
+            } catch (e: Exception) {
+                lastError = e
+                runCatching { defaultEnc.release() }
+            }
+        } catch (e: Exception) {
+            lastError = e
+        }
+
+        val candidates = runCatching {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { info ->
+                info.isEncoder && info.supportedTypes.any {
+                    it.equals(MediaFormat.MIMETYPE_VIDEO_AVC, ignoreCase = true)
+                }
+            }
+        }.getOrDefault(emptyList())
+
+        for (codecInfo in candidates) {
+            val codec = runCatching { MediaCodec.createByCodecName(codecInfo.name) }.getOrNull() ?: continue
+            try {
+                codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                val surface = codec.createInputSurface()
+                return codec to surface
+            } catch (e: Exception) {
+                lastError = e
+                runCatching { codec.release() }
+            }
+        }
+
+        throw HardwareEncoderUnavailableException(
+            message = "Aucun encodeur vidéo H.264 matériel ou logiciel compatible n'est disponible sur cet appareil" +
+                (lastError?.localizedMessage?.let { " ($it)." } ?: "."),
+            cause = lastError
+        )
     }
 
     @SuppressLint("MissingPermission")

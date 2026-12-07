@@ -1,6 +1,7 @@
 package com.example
 
 import android.media.MediaFormat
+import androidx.camera.core.CameraSelector
 import androidx.media3.common.MimeTypes
 import com.example.core.FallbackMp4CameraRecorder
 import com.example.core.Mp4ExportCodec
@@ -9,6 +10,8 @@ import com.example.core.SourceVideoInfo
 import com.example.core.defaultMp4ExportFileName
 import com.example.core.formatFileSizeMb
 import com.example.core.shortCodecName
+import com.example.ui.screens.CameraDeviceOption
+import com.example.ui.screens.orderCameraCandidates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -74,5 +77,52 @@ class Mp4ExporterHelpersTest {
         assertEquals(0, h % 16)
         assertTrue(w >= 320 && h >= 240)
         assertTrue(maxOf(w, h) <= 720)
+    }
+
+    @Test
+    fun `orderCameraCandidates prioritizes preferred then front with profiles then remaining unique cameras`() {
+        val backProfile = CameraDeviceOption("0", CameraSelector.LENS_FACING_BACK, "Back", null, false, false, true, 30)
+        val frontNoProfile = CameraDeviceOption("1", CameraSelector.LENS_FACING_FRONT, "Front", null, false, false, false, 30)
+        val extProfile = CameraDeviceOption("2", CameraSelector.LENS_FACING_EXTERNAL, "Ext", null, false, false, true, 30)
+
+        val defaultOrder = orderCameraCandidates(listOf(frontNoProfile, backProfile, extProfile), preferredCameraId = null)
+        assertEquals(listOf("0", "2", "1"), defaultOrder.map { it.cameraId })
+
+        val preferredOrder = orderCameraCandidates(listOf(frontNoProfile, backProfile, extProfile), preferredCameraId = "1")
+        assertEquals(listOf("1", "0", "2"), preferredOrder.map { it.cameraId })
+    }
+
+    @Test
+    fun `classifyEncoderSupport detects hardware fallback and missing hardware encoder states`() {
+        val fullHw = com.example.ui.screens.classifyEncoderSupport(
+            hasCameraProfiles = true,
+            avcEncoders = listOf("c2.qti.avc.encoder" to true, "c2.android.avc.encoder" to false),
+            hasAacEncoder = true
+        )
+        assertTrue(fullHw.hasCameraEncoderProfiles)
+        assertTrue(fullHw.hasMediaCodecAvcEncoder)
+        assertTrue(fullHw.isHardwareAcceleratedAvc)
+        assertEquals("c2.qti.avc.encoder", fullHw.avcEncoderName)
+        assertNull(fullHw.diagnosticReason)
+
+        val fallbackSw = com.example.ui.screens.classifyEncoderSupport(
+            hasCameraProfiles = false,
+            avcEncoders = listOf("c2.android.avc.encoder" to false),
+            hasAacEncoder = true
+        )
+        assertTrue(!fallbackSw.hasCameraEncoderProfiles)
+        assertTrue(fallbackSw.hasMediaCodecAvcEncoder)
+        assertTrue(!fallbackSw.isHardwareAcceleratedAvc)
+        assertTrue(fallbackSw.diagnosticReason != null)
+
+        val noSupport = com.example.ui.screens.classifyEncoderSupport(
+            hasCameraProfiles = false,
+            avcEncoders = emptyList(),
+            hasAacEncoder = false
+        )
+        assertTrue(!noSupport.hasCameraEncoderProfiles)
+        assertTrue(!noSupport.hasMediaCodecAvcEncoder)
+        assertNull(noSupport.avcEncoderName)
+        assertTrue(noSupport.diagnosticReason?.contains("MediaCodec") == true)
     }
 }

@@ -1,7 +1,9 @@
 package com.example.data.ai
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import com.example.core.ensureFirebaseInitialized
 import com.example.data.growth.GrowthProjectionEngine
 import com.example.data.model.AccountAuditResult
 import com.example.data.model.AccountMetricsInput
@@ -61,7 +63,9 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "unknown model",
 )
 
-class BlowUpAiService {
+class BlowUpAiService(
+    private val appContext: Context? = null
+) {
 
     private val scriptSchema = Schema.obj(
         properties = mapOf(
@@ -311,11 +315,17 @@ class BlowUpAiService {
         return JSONObject(raw)
     }
 
+    private fun ensureFirebaseReady() {
+        val ctx = appContext ?: return
+        ensureFirebaseInitialized(ctx).getOrThrow()
+    }
+
     private suspend fun streamJson(
         primary: GenerativeModel,
         fallback: GenerativeModel,
         input: Content
     ): JSONObject {
+        ensureFirebaseReady()
         try {
             return runWithFallback(primary, fallback) { model ->
                 collectJsonOnce(model, input)
@@ -331,6 +341,23 @@ class BlowUpAiService {
                 Log.e(TAG, "Fallback model also returned invalid JSON", retryErr)
                 throw IllegalStateException("Réponse IA incomplète. Réessaie dans un instant.", retryErr)
             }
+        } catch (e: IllegalStateException) {
+            if (e.message?.contains("FirebaseApp", ignoreCase = true) == true) {
+                throw IllegalStateException(
+                    "Firebase n'est pas initialisé dans cet APK (app/google-services.json manquant lors du build).",
+                    e
+                )
+            }
+            throw e
+        } catch (e: Exception) {
+            val msg = e.message.orEmpty()
+            if (msg.contains("app check", ignoreCase = true) || Regex("\\b403\\b").containsMatchIn(msg)) {
+                throw IllegalStateException(
+                    "Accès IA refusé par Firebase App Check (403) : vérifie le jeton debug ou la clé reCAPTCHA de cette build ($msg).",
+                    e
+                )
+            }
+            throw e
         }
     }
 

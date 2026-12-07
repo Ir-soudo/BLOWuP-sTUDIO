@@ -68,7 +68,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -136,7 +138,7 @@ fun StudioApp(
                 val db = BlowUpDatabase.getInstance(app)
                 StudioViewModel(
                     repository = CreatorRepository(db),
-                    aiService = BlowUpAiService(),
+                    aiService = BlowUpAiService(app.applicationContext),
                     currentUserId = currentUserId
                 )
             }
@@ -270,7 +272,10 @@ fun StudioApp(
                                 label = {
                                     Text(
                                         text = tab.label,
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(

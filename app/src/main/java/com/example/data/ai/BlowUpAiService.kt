@@ -38,6 +38,9 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
 import kotlin.math.ceil
 
 private const val TAG = "BlowUpAiService"
@@ -267,16 +270,41 @@ class BlowUpAiService(
         if (e is RequestTimeoutException || e is QuotaExceededException || e is ResponseStoppedException) {
             return true
         }
-        val message = e.message.orEmpty().lowercase()
-        if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+        if (isNetworkConnectivityFailure(e)) {
+            return false
+        }
+        val combined = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
+        if ("app check" in combined ||
+            "attestation" in combined ||
+            NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(combined)
+        ) {
             return false
         }
         if (e is ServerException) {
-            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
-                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
+            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(combined) ||
+                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in combined }
         }
-        return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
-            TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
+        return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(combined) ||
+            TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in combined }
+    }
+
+    private fun isNetworkConnectivityFailure(e: Throwable): Boolean {
+        var cursor: Throwable? = e
+        while (cursor != null) {
+            if (cursor is UnknownHostException || cursor is ConnectException || cursor is NoRouteToHostException) {
+                return true
+            }
+            val msg = cursor.message.orEmpty().lowercase()
+            if ("unable to resolve host" in msg ||
+                "failed to connect" in msg ||
+                "network is unreachable" in msg ||
+                "software caused connection abort" in msg
+            ) {
+                return true
+            }
+            cursor = cursor.cause
+        }
+        return false
     }
 
     private suspend fun <T> runWithFallback(
@@ -354,6 +382,13 @@ class BlowUpAiService(
             }
             throw e
         } catch (e: Exception) {
+            if (isNetworkConnectivityFailure(e)) {
+                Log.e(TAG, "Network failure during AI request", e)
+                throw IllegalStateException(
+                    "Connexion internet requise pour le Coach IA. Vérifie ton réseau et réessaie.",
+                    e
+                )
+            }
             val msg = e.message.orEmpty()
             val causeMsg = e.cause?.message.orEmpty()
             val combined = "$msg $causeMsg"
@@ -367,6 +402,7 @@ class BlowUpAiService(
                     e
                 )
             }
+            Log.e(TAG, "Unexpected AI request failure: $combined", e)
             throw e
         }
     }

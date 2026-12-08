@@ -82,6 +82,8 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Build Debug APK
+        env:
+          APPCHECK_DEBUG_TOKEN: ${{ secrets.APPCHECK_DEBUG_TOKEN }}
         run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Prepare named APK artifact
@@ -102,6 +104,124 @@ jobs:
           tag_name: latest
           name: BlowUp Studio Android (Dernière version)
           body: |
-            Téléchargez **BlowUpStudio-debug.apk** directement sur votre téléphone Android, puis ouvrez le fichier pour l'installer.
+            Téléchargez **BlowUpStudio.apk** (version release signée, recommandée) ou **BlowUpStudio-debug.apk** directement sur votre téléphone Android, puis ouvrez le fichier pour l'installer.
           files: dist-apk/BlowUpStudio-debug.apk
           make_latest: true
+
+  release:
+    name: Build & Publish Signed Release APK
+    needs: build-apk
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check release signing secrets
+        id: check_signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "${KEYSTORE_BASE64//[[:space:]]/}" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Job release ignoré : définis KEYSTORE_BASE64, STORE_PASSWORD et KEY_PASSWORD dans les secrets GitHub pour compiler BlowUpStudio.apk."
+            echo "Secrets de signature absents (KEYSTORE_BASE64, STORE_PASSWORD ou KEY_PASSWORD) : job release ignoré sans échouer le build debug."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check_signing.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        if: steps.check_signing.outputs.ready == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Decode release upload keystore
+        if: steps.check_signing.outputs.ready == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > my-upload-key.jks
+          echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks" >> "$GITHUB_ENV"
+
+      - name: Verify app/google-services.json
+        if: steps.check_signing.outputs.ready == 'true'
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ ! -f app/google-services.json ] && [ -n "${GOOGLE_SERVICES_JSON//[[:space:]]/}" ]; then
+            printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+          if [ ! -f app/google-services.json ] && [ -n "${GOOGLE_SERVICES_JSON_BASE64//[[:space:]]/}" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\n\r ' | base64 -d > app/google-services.json
+          fi
+          if [ ! -f app/google-services.json ]; then
+            echo "ERREUR : app/google-services.json est absent du dépôt et aucun secret GOOGLE_SERVICES_JSON ou GOOGLE_SERVICES_JSON_BASE64 n'est défini." >&2
+            exit 1
+          fi
+
+      - name: Set up Android SDK
+        if: steps.check_signing.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set +o pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager introuvable dans $SDK_DIR" >&2
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_DIR" --update || true
+          "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-36.1" "platforms;android-36" "build-tools;36.0.0" || \
+            "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        if: steps.check_signing.outputs.ready == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        if: steps.check_signing.outputs.ready == 'true'
+        run: chmod +x gradlew
+
+      - name: Build signed Release APK
+        if: steps.check_signing.outputs.ready == 'true'
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Prepare named Release APK artifact
+        if: steps.check_signing.outputs.ready == 'true'
+        run: |
+          mkdir -p dist-apk
+          cp app/build/outputs/apk/release/app-release.apk dist-apk/BlowUpStudio.apk
+
+      - name: Clean up release keystore
+        if: always()
+        run: rm -f my-upload-key.jks
+
+      - name: Upload Release APK artifact
+        if: steps.check_signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlowUpStudio-release-apk
+          path: dist-apk/BlowUpStudio.apk
+          retention-days: 30
+
+      - name: Publish signed Release APK on GitHub Releases
+        if: steps.check_signing.outputs.ready == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: BlowUp Studio Android (Dernière version)
+          files: dist-apk/BlowUpStudio.apk
+          make_latest: true
+

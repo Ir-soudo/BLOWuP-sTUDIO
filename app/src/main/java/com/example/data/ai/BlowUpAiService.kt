@@ -343,17 +343,24 @@ class BlowUpAiService(
             }
         } catch (e: IllegalStateException) {
             if (e.message?.contains("FirebaseApp", ignoreCase = true) == true) {
+                Log.e(TAG, "FirebaseApp not initialized during AI call", e)
                 throw IllegalStateException(
-                    "Firebase n'est pas initialisé dans cet APK (app/google-services.json manquant lors du build).",
+                    "Le service IA est momentanément indisponible. Mets l'application à jour ou réessaie plus tard.",
                     e
                 )
             }
             throw e
         } catch (e: Exception) {
             val msg = e.message.orEmpty()
-            if (msg.contains("app check", ignoreCase = true) || Regex("\\b403\\b").containsMatchIn(msg)) {
+            val causeMsg = e.cause?.message.orEmpty()
+            val combined = "$msg $causeMsg"
+            if (combined.contains("app check", ignoreCase = true) ||
+                combined.contains("attestation", ignoreCase = true) ||
+                Regex("\\b403\\b").containsMatchIn(combined)
+            ) {
+                Log.e(TAG, "Firebase App Check / HTTP 403 error during AI request: $combined", e)
                 throw IllegalStateException(
-                    "Accès IA refusé par Firebase App Check (403) : vérifie le jeton debug ou la clé reCAPTCHA de cette build ($msg).",
+                    "Le service IA est momentanément indisponible. Mets l'application à jour ou réessaie plus tard.",
                     e
                 )
             }

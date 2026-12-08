@@ -20,6 +20,15 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    val appCheckDebugToken = (
+      providers.gradleProperty("APPCHECK_DEBUG_TOKEN").orNull
+        ?: System.getenv("APPCHECK_DEBUG_TOKEN")
+        ?: ""
+      ).trim()
+      .replace("\\", "\\\\")
+      .replace("\"", "\\\"")
+    buildConfigField("String", "APPCHECK_DEBUG_TOKEN", "\"$appCheckDebugToken\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

@@ -31,6 +31,18 @@ services:
       - type: rewrite
         source: /seo
         destination: /seo.html
+      - type: rewrite
+        source: /confidentialite
+        destination: /confidentialite.html
+      - type: rewrite
+        source: /privacy
+        destination: /confidentialite.html
+      - type: redirect
+        source: /terms
+        destination: /confidentialite
+      - type: redirect
+        source: /legal
+        destination: /confidentialite
       - type: redirect
         source: /prompter
         destination: /prompteur

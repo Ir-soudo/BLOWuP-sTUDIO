@@ -69,15 +69,15 @@ class BlowUpAiService(
 
     private val scriptSchema = Schema.obj(
         properties = mapOf(
-            "title" to Schema.string(description = "Catchy French video title"),
+            "title" to Schema.string(description = "Catchy video title in the user's language"),
             "hooks" to Schema.array(
                 items = Schema.string(),
-                description = "3 distinct 3-second viral opening hooks in French"
+                description = "3 distinct 3-second viral opening hooks in the user's language"
             ),
-            "body" to Schema.string(description = "Spoken teleprompter script in French with natural pacing"),
+            "body" to Schema.string(description = "Spoken teleprompter script in the user's language with natural pacing"),
             "cta" to Schema.string(description = "Closing call to action encouraging comments and follows"),
-            "filmingTips" to Schema.string(description = "Concise filming, framing, and editing directions in French"),
-            "caption" to Schema.string(description = "Ready-to-paste engaging caption in French"),
+            "filmingTips" to Schema.string(description = "Concise filming, framing, and editing directions in the user's language"),
+            "caption" to Schema.string(description = "Ready-to-paste engaging caption in the user's language"),
             "hashtags" to Schema.array(
                 items = Schema.string(),
                 description = "5 to 8 relevant hashtags starting with #"
@@ -88,14 +88,14 @@ class BlowUpAiService(
 
     private val timelinePlanSchema = Schema.obj(
         properties = mapOf(
-            "title" to Schema.string(description = "Catchy French video project title"),
+            "title" to Schema.string(description = "Catchy video project title in the user's language"),
             "hooks" to Schema.array(
                 items = Schema.string(),
-                description = "3 distinct viral opening hooks in French"
+                description = "3 distinct viral opening hooks in the user's language"
             ),
-            "cta" to Schema.string(description = "Closing call to action in French"),
-            "filmingTips" to Schema.string(description = "Overall framing, lighting, and pacing tips in French"),
-            "caption" to Schema.string(description = "Ready-to-paste caption in French"),
+            "cta" to Schema.string(description = "Closing call to action in the user's language"),
+            "filmingTips" to Schema.string(description = "Overall framing, lighting, and pacing tips in the user's language"),
+            "caption" to Schema.string(description = "Ready-to-paste caption in the user's language"),
             "hashtags" to Schema.array(
                 items = Schema.string(),
                 description = "5 to 8 hashtags starting with #"
@@ -105,7 +105,7 @@ class BlowUpAiService(
                 items = Schema.obj(
                     properties = mapOf(
                         "index" to Schema.integer(description = "1-based sequence index"),
-                        "title" to Schema.string(description = "Short sequence title in French"),
+                        "title" to Schema.string(description = "Short sequence title in the user's language"),
                         "durationSec" to Schema.integer(description = "Target sequence duration in seconds (20 to 50)"),
                         "angle" to Schema.string(description = "Key idea and visual plan for this sequence")
                     )
@@ -121,10 +121,10 @@ class BlowUpAiService(
                 items = Schema.obj(
                     properties = mapOf(
                         "index" to Schema.integer(description = "1-based sequence index matching the plan"),
-                        "title" to Schema.string(description = "Sequence title in French"),
+                        "title" to Schema.string(description = "Sequence title in the user's language"),
                         "durationSec" to Schema.integer(description = "Target duration in seconds"),
-                        "visualDirection" to Schema.string(description = "Shot framing, B-roll, or camera movement direction in French"),
-                        "spokenText" to Schema.string(description = "Natural teleprompter spoken lines in French calibrated for durationSec (~2.3 words/sec)")
+                        "visualDirection" to Schema.string(description = "Shot framing, B-roll, or camera movement direction in the user's language"),
+                        "spokenText" to Schema.string(description = "Natural teleprompter spoken lines in the user's language calibrated for durationSec (~2.3 words/sec)")
                     )
                 )
             )
@@ -133,10 +133,10 @@ class BlowUpAiService(
 
     private val singleSequenceSchema = Schema.obj(
         properties = mapOf(
-            "title" to Schema.string(description = "Sequence title in French"),
+            "title" to Schema.string(description = "Sequence title in the user's language"),
             "durationSec" to Schema.integer(description = "Target duration in seconds"),
-            "visualDirection" to Schema.string(description = "Shot framing and visual direction in French"),
-            "spokenText" to Schema.string(description = "Natural teleprompter spoken lines in French")
+            "visualDirection" to Schema.string(description = "Shot framing and visual direction in the user's language"),
+            "spokenText" to Schema.string(description = "Natural teleprompter spoken lines in the user's language")
         )
     )
 
@@ -148,14 +148,14 @@ class BlowUpAiService(
             "shareScore" to Schema.integer(description = "Shareability and comment trigger score from 0 to 100"),
             "strengths" to Schema.array(
                 items = Schema.string(),
-                description = "2 to 4 concrete strengths observed in French"
+                description = "2 to 4 concrete strengths observed in the user's language"
             ),
             "improvements" to Schema.array(
                 items = Schema.string(),
-                description = "3 to 5 specific actionable improvements in French"
+                description = "3 to 5 specific actionable improvements in the user's language"
             ),
-            "rewrittenHook" to Schema.string(description = "High-retention rewritten opening hook in French"),
-            "optimizedCaption" to Schema.string(description = "Optimized social caption in French"),
+            "rewrittenHook" to Schema.string(description = "High-retention rewritten opening hook in the user's language"),
+            "optimizedCaption" to Schema.string(description = "Optimized social caption in the user's language"),
             "hashtags" to Schema.array(
                 items = Schema.string(),
                 description = "5 to 8 optimized hashtags starting with #"
@@ -165,22 +165,22 @@ class BlowUpAiService(
 
     private val captionsSchema = Schema.obj(
         properties = mapOf(
-            "tiktok" to Schema.string(description = "Punchy TikTok caption + hashtags in French"),
-            "instagram" to Schema.string(description = "Engaging Instagram Reels caption + hashtags in French"),
-            "youtubeTitle" to Schema.string(description = "Curiosity-driven YouTube Shorts title under 75 chars in French"),
-            "youtubeDesc" to Schema.string(description = "YouTube Shorts description + #shorts and tags in French"),
-            "facebook" to Schema.string(description = "Conversational Facebook Reels caption + hashtags in French")
+            "tiktok" to Schema.string(description = "Punchy TikTok caption + hashtags in the user's language"),
+            "instagram" to Schema.string(description = "Engaging Instagram Reels caption + hashtags in the user's language"),
+            "youtubeTitle" to Schema.string(description = "Curiosity-driven YouTube Shorts title under 75 chars in the user's language"),
+            "youtubeDesc" to Schema.string(description = "YouTube Shorts description + #shorts and tags in the user's language"),
+            "facebook" to Schema.string(description = "Conversational Facebook Reels caption + hashtags in the user's language")
         )
     )
 
     private val videoSeoSchema = Schema.obj(
         properties = mapOf(
-            "seoTitle" to Schema.string(description = "Google SERP and YouTube Search optimized title between 45 and 60 characters in French"),
-            "metaDescription" to Schema.string(description = "Compelling SERP meta description between 130 and 158 characters in French"),
-            "primaryKeyword" to Schema.string(description = "Main high-intent search keyword phrase in French"),
+            "seoTitle" to Schema.string(description = "Google SERP and YouTube Search optimized title between 45 and 60 characters in the user's language"),
+            "metaDescription" to Schema.string(description = "Compelling SERP meta description between 130 and 158 characters in the user's language"),
+            "primaryKeyword" to Schema.string(description = "Main high-intent search keyword phrase in the user's language"),
             "longTailKeywords" to Schema.array(
                 items = Schema.string(),
-                description = "4 to 6 long-tail French search queries users type on Google or YouTube"
+                description = "4 to 6 long-tail search queries users type on Google or YouTube in the user's language"
             ),
             "slug" to Schema.string(description = "Short lowercase URL slug with hyphens")
         )
@@ -198,24 +198,27 @@ class BlowUpAiService(
             "consistencyScore" to Schema.integer(description = "Posting cadence & consistency score 0-100"),
             "conversionScore" to Schema.integer(description = "Views-to-followers conversion score 0-100"),
             "projectedPostAuditScore" to Schema.integer(description = "Expected audit score 0-100 after applying BlowUp plan"),
-            "strengths" to Schema.array(items = Schema.string(), description = "2 to 4 concrete strengths in French"),
-            "growthBlockers" to Schema.array(items = Schema.string(), description = "3 to 4 growth blockers specific to the platform in French"),
-            "platformOpportunities" to Schema.array(items = Schema.string(), description = "3 to 4 platform-specific algorithmic opportunities in French"),
-            "recommendedFormats" to Schema.array(items = Schema.string(), description = "3 recommended video/content formats in French"),
+            "strengths" to Schema.array(items = Schema.string(), description = "2 to 4 concrete strengths in the user's language"),
+            "growthBlockers" to Schema.array(items = Schema.string(), description = "3 to 4 growth blockers specific to the platform in the user's language"),
+            "platformOpportunities" to Schema.array(items = Schema.string(), description = "3 to 4 platform-specific algorithmic opportunities in the user's language"),
+            "recommendedFormats" to Schema.array(items = Schema.string(), description = "3 recommended video/content formats in the user's language"),
             "recommendedCadencePerWeek" to Schema.integer(description = "Recommended weekly posting frequency (3 to 7)"),
-            "editorialAngles" to Schema.array(items = Schema.string(), description = "3 concrete content/script angles ready to film in French"),
-            "priorityActionPlan" to Schema.array(items = Schema.string(), description = "3 to 4 ordered action steps in French"),
-            "beforeSummary" to Schema.string(description = "Concise French summary of current 'Avant BlowUp' situation"),
-            "afterSummary" to Schema.string(description = "Concise French summary of expected 'Après plan BlowUp' setup")
+            "editorialAngles" to Schema.array(items = Schema.string(), description = "3 concrete content/script angles ready to film in the user's language"),
+            "priorityActionPlan" to Schema.array(items = Schema.string(), description = "3 to 4 ordered action steps in the user's language"),
+            "beforeSummary" to Schema.string(description = "Concise summary of current 'Avant/Before BlowUp' situation in the user's language"),
+            "afterSummary" to Schema.string(description = "Concise summary of expected 'Après/After BlowUp plan' setup in the user's language")
         )
     )
 
     private val creatorCoachInstruction = content {
+        val defaultLang = java.util.Locale.getDefault().displayLanguage.ifBlank { "English" }
         text(
-            "Tu es un directeur artistique et stratège viral francophone expert des algorithmes " +
-                "TikTok, YouTube Shorts, Instagram Reels et Facebook Reels. " +
-                "Tes réponses sont directes, modernes, percutantes, naturelles à l'oral (tutoiement), " +
-                "sans blabla inutile, optimisées pour la rétention dès les 3 premières secondes."
+            "You are an international creative director and viral social video strategist expert in " +
+                "TikTok, YouTube Shorts, Instagram Reels, and Facebook Reels algorithms. " +
+                "Always reply strictly in the same language as the creator's topic, niche, or script " +
+                "(if the input is language-neutral, use $defaultLang). " +
+                "Your responses are direct, modern, punchy, natural to speak aloud, free of fluff, " +
+                "and optimized for retention within the first 3 seconds."
         )
     }
 
@@ -845,8 +848,10 @@ class BlowUpAiService(
             }
             append("\nSignaux prioritaires à évaluer pour ").append(effectivePlatform.shortLabel)
                 .append(" : ").append(platformSignals).append(".\n")
+            val targetLang = java.util.Locale.getDefault().displayLanguage.ifBlank { "English" }
             append(
-                "Sois réaliste, structuré et actionnable en français : identifie points forts, " +
+                "Sois réaliste, structuré et actionnable dans la langue de la niche/thématique " +
+                    "(ou en $targetLang si neutre) : identifie points forts, " +
                     "blocages précis, opportunités propres à ${effectivePlatform.shortLabel}, " +
                     "cadence recommandée (3 à 7/sem), 3 angles éditoriaux filmables immédiatement, " +
                     "plan d'action priorisé et résumé Avant / Après BlowUp Studio."

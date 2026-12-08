@@ -65,6 +65,7 @@ class SeoSerpEngineTest {
     fun `generated web SEO files include canonical, JSON-LD, sitemap URLs, and Play-compliant ASO`() {
         val html = SeoSerpEngine.buildLandingHtml("blowup-studio.onrender.com")
         assertTrue(html.contains("<link rel=\"canonical\" href=\"https://blowup-studio.onrender.com/\" />"))
+        assertTrue(html.contains("hreflang=\"x-default\""))
         assertTrue(html.contains("\"@type\": \"SoftwareApplication\""))
         assertTrue(html.contains("\"@type\": \"FAQPage\""))
 
@@ -74,6 +75,7 @@ class SeoSerpEngineTest {
         assertTrue(sitemap.contains("<loc>https://blowup-studio.onrender.com/scripts</loc>"))
         assertTrue(sitemap.contains("<loc>https://blowup-studio.onrender.com/croissance</loc>"))
         assertTrue(sitemap.contains("<loc>https://blowup-studio.onrender.com/seo</loc>"))
+        assertTrue(sitemap.contains("<loc>https://blowup-studio.onrender.com/confidentialite</loc>"))
 
         val robots = SeoSerpEngine.buildRobotsTxt("blowup-studio.onrender.com")
         assertTrue(robots.contains("Sitemap: https://blowup-studio.onrender.com/sitemap.xml"))

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">BlowUp Studio</string>
+    <string name="nav_scripts">Scripts</string>
+    <string name="nav_growth">Growth</string>
+    <string name="nav_coach">AI Coach</string>
+    <string name="nav_prompter">Prompter</string>
+    <string name="nav_publish">Publish</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="auth_title">Create and film like a pro</string>
+    <string name="auth_subtitle">Public AI-powered creator video studio, 100% free worldwide.</string>
+</resources>

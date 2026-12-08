@@ -8,6 +8,8 @@
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
   <link rel="canonical" href="https://blowup-studio.onrender.com/" />
   <link rel="alternate" hreflang="fr" href="https://blowup-studio.onrender.com/" />
+  <link rel="alternate" hreflang="en" href="https://blowup-studio.onrender.com/" />
+  <link rel="alternate" hreflang="x-default" href="https://blowup-studio.onrender.com/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#0b0a10" />
@@ -36,7 +38,7 @@
         "@type": "WebSite",
         "name": "BlowUp Studio",
         "url": "https://blowup-studio.onrender.com/",
-        "inLanguage": "fr"
+        "inLanguage": ["fr", "en"]
       },
       {
         "@type": "SoftwareApplication",
@@ -44,9 +46,9 @@
         "operatingSystem": "Android, Web",
         "applicationCategory": "MultimediaApplication",
         "url": "https://blowup-studio.onrender.com/",
-        "downloadUrl": "https://github.com/Ir-soudo/BLOWuP-sTUDIO/releases/latest/download/BlowUpStudio-debug.apk",
-        "description": "Studio créateur vidéo : prompteur caméra 4K Web & Android, scripts Gemini IA jusqu'à 10 minutes, export MP4 H.264/HEVC et audit de croissance TikTok/YouTube/Instagram.",
-        "inLanguage": "fr",
+        "downloadUrl": "https://github.com/Ir-soudo/BLOWuP-sTUDIO/releases/latest/download/BlowUpStudio.apk",
+        "description": "Studio créateur vidéo mondial : prompteur caméra 4K Web & Android, scripts Gemini IA jusqu'à 10 minutes, export MP4 H.264/HEVC et audit de croissance TikTok/YouTube/Instagram.",
+        "inLanguage": ["fr", "en"],
         "featureList": [
           "Timelines vidéo structurées jusqu'à 10 minutes (génération Gemini IA sur Android, gabarits locaux sur Web)",
           "Prompteur caméra haute résolution jusqu'à 4K/8K avec mode miroir",
@@ -62,7 +64,7 @@
             "name": "Comment installer BlowUp Studio sur téléphone Android ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Touchez le bouton Télécharger l'APK Android (publié automatiquement via GitHub Releases), ouvrez le fichier BlowUpStudio-debug.apk sur votre téléphone et confirmez l'installation."
+              "text": "Touchez le bouton Télécharger l'APK Android, ouvrez le fichier BlowUpStudio.apk sur votre téléphone et confirmez l'installation."
             }
           },
           {
@@ -95,7 +97,8 @@
         <span>BlowUp Studio</span>
         <span class="badge">WEB + ANDROID</span>
       </div>
-      <div id="userChipArea" style="display:flex;align-items:center;gap:8px;">
+      <div id="userChipArea" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <button id="langToggleBtn" class="btn" type="button" aria-label="Switch language" style="min-height:38px;padding:6px 12px;font-size:0.82rem;">FR / EN</button>
         <span id="activeUserLabel" class="badge violet">Invité</span>
         <button id="authToggleBtn" class="btn" type="button">Session locale</button>
       </div>
@@ -105,34 +108,36 @@
   <main class="container">
     <!-- Hero + Direct 1-Click APK Download -->
     <section class="hero">
-      <span class="badge pink">Studio Créateur • Web &amp; APK Android</span>
-      <h1>BlowUp Studio : filme au prompteur, structure tes vidéos et accélère ta croissance</h1>
-      <p>
-        Utilise les outils Web directement dans ton navigateur (prompteur caméra, planificateur de séquences, simulateur de croissance &amp; SEO) ou installe l’application <strong>Android native</strong> en 1 clic pour débloquer l’<strong>IA Gemini</strong> et l’<strong>export MP4 H.264/HEVC</strong>.
+      <span class="badge pink" data-i18n="heroBadge">Studio Créateur Public • Web &amp; Android</span>
+      <h1 data-i18n="heroTitle">BlowUp Studio : filme au prompteur, structure tes vidéos et accélère ta croissance</h1>
+      <p data-i18n="heroDesc">
+        Utilise les outils Web directement dans ton navigateur (prompteur caméra, planificateur de séquences, simulateur de croissance &amp; SEO) ou installe l’application Android native en 1 clic pour débloquer l’IA Gemini et l’export MP4 H.264/HEVC.
       </p>
       <div class="hero-actions">
         <a
           id="apkDownloadLink"
-          class="btn btn-primary"
-          href="https://github.com/Ir-soudo/BLOWuP-sTUDIO/releases/latest/download/BlowUpStudio-debug.apk"
-          download="BlowUpStudio-debug.apk"
+          class="btn btn-primary apk-download-btn"
+          href="https://github.com/Ir-soudo/BLOWuP-sTUDIO/releases/latest/download/BlowUpStudio.apk"
+          download="BlowUpStudio.apk"
           target="_blank"
           rel="noopener noreferrer"
+          data-i18n="downloadApk"
         >Télécharger l’APK Android (1 clic)</a>
         <a
           class="btn"
           href="https://github.com/Ir-soudo/BLOWuP-sTUDIO/releases/latest"
           target="_blank"
           rel="noopener noreferrer"
-        >Voir la release GitHub</a>
-        <button id="openTourBtn" class="btn" type="button">Découvrir les 3 étapes</button>
+          data-i18n="viewReleases"
+        >Dernière version officielle</a>
+        <button id="openTourBtn" class="btn" type="button" data-i18n="openTour">Découvrir les 3 étapes</button>
       </div>
       <nav class="seo-nav" aria-label="Guides dédiés BlowUp Studio">
-        <a class="seo-pill active" href="/">Studio Web</a>
-        <a class="seo-pill" href="/prompteur">Guide Prompteur 4K</a>
-        <a class="seo-pill" href="/scripts">Scripts IA TikTok &amp; Reels</a>
-        <a class="seo-pill" href="/croissance">Audit Croissance</a>
-        <a class="seo-pill" href="/seo">SEO Google &amp; SERP</a>
+        <a class="seo-pill active" href="/" data-i18n="navStudio">Studio Web</a>
+        <a class="seo-pill" href="/prompteur" data-i18n="navPrompter">Guide Prompteur 4K</a>
+        <a class="seo-pill" href="/scripts" data-i18n="navScripts">Scripts IA TikTok &amp; Reels</a>
+        <a class="seo-pill" href="/croissance" data-i18n="navGrowth">Audit Croissance</a>
+        <a class="seo-pill" href="/seo" data-i18n="navSeo">SEO Google &amp; SERP</a>
       </nav>
     </section>
 
@@ -159,10 +164,10 @@
 
     <!-- Interactive Navigation Tabs -->
     <nav class="tabs" aria-label="Outils BlowUp Studio">
-      <button class="tab-btn active" data-tab="prompter" type="button">Prompteur &amp; Caméra 8K</button>
-      <button class="tab-btn" data-tab="growth" type="button">Audit &amp; Croissance</button>
-      <button class="tab-btn" data-tab="scripts" type="button">Scripts &amp; Timeline 10 min</button>
-      <button class="tab-btn" data-tab="seo" type="button">SEO &amp; Google SERP</button>
+      <button class="tab-btn active" data-tab="prompter" type="button" data-i18n="tabPrompter">Prompteur &amp; Caméra 8K</button>
+      <button class="tab-btn" data-tab="growth" type="button" data-i18n="tabGrowth">Audit &amp; Croissance</button>
+      <button class="tab-btn" data-tab="scripts" type="button" data-i18n="tabScripts">Scripts &amp; Timeline 10 min</button>
+      <button class="tab-btn" data-tab="seo" type="button" data-i18n="tabSeo">SEO &amp; Google SERP</button>
     </nav>
 
     <!-- TAB 1: Camera & Teleprompter -->
@@ -215,11 +220,11 @@ Enregistre cette vidéo et abonne-toi pour la suite !</div>
         </div>
 
         <div class="hero-actions" style="margin-top:14px;">
-          <button id="startCameraBtn" class="btn btn-primary" type="button">Activer la caméra</button>
-          <button id="recordBtn" class="btn btn-coral" type="button" disabled>Enregistrer</button>
-          <button id="scrollToggleBtn" class="btn" type="button">Défiler prompteur</button>
+          <button id="startCameraBtn" class="btn btn-primary" type="button" data-i18n="startCamera">Activer la caméra</button>
+          <button id="recordBtn" class="btn btn-coral" type="button" disabled data-i18n="recordBtn">Enregistrer</button>
+          <button id="scrollToggleBtn" class="btn" type="button" data-i18n="scrollBtn">Défiler prompteur</button>
           <button id="mirrorBtn" class="btn" type="button">Miroir OFF</button>
-          <button id="snapshotBtn" class="btn" type="button" disabled>Capture PNG (Canvas)</button>
+          <button id="snapshotBtn" class="btn" type="button" disabled data-i18n="snapshotBtn">Capture PNG (Canvas)</button>
         </div>
 
         <div class="grid-3" style="margin-top:14px;">
@@ -425,15 +430,15 @@ Enregistre cette vidéo et abonne-toi pour la suite !</div>
       </div>
       <div class="grid-2">
         <div>
-          <h3>1. APK Android en 1 clic (GitHub Releases)</h3>
-          <p style="color:var(--text-muted);">
-            Chaque mise à jour sur <code>Ir-soudo/BLOWuP-sTUDIO</code> compile automatiquement <strong>BlowUpStudio-debug.apk</strong> via GitHub Actions. Touche simplement le bouton ci-dessus depuis ton téléphone pour l’installer et profiter de Gemini IA + export MP4 matériel.
+          <h3 data-i18n="apkBlockTitle">1. Application Android officielle (APK 1 clic)</h3>
+          <p style="color:var(--text-muted);" data-i18n="apkBlockDesc">
+            La version publique <strong>BlowUpStudio.apk</strong> est disponible gratuitement en téléchargement direct. Touche simplement le bouton ci-dessus depuis ton téléphone Android pour l’installer et profiter de Gemini IA + export MP4 matériel.
           </p>
         </div>
         <div>
-          <h3>2. Version Web instantanée (Render Static Site)</h3>
-          <p style="color:var(--text-muted);">
-            Hébergé sur Render Static Site avec <code>sitemap.xml</code>, <code>robots.txt</code>, pages dédiées indexables et <code>.well-known/assetlinks.json</code> pour ouvrir directement l'app Android depuis Google.
+          <h3 data-i18n="webBlockTitle">2. Studio Web mondial instantané</h3>
+          <p style="color:var(--text-muted);" data-i18n="webBlockDesc">
+            Accessible partout dans le monde sans installation ni compte requis, avec prompteur navigateur, simulateur multi-plateforme, balisage Schema.org et page de confidentialité publique.
           </p>
         </div>
       </div>
@@ -441,7 +446,8 @@ Enregistre cette vidéo et abonne-toi pour la suite !</div>
   </main>
 
   <footer class="footer container">
-    BlowUp Studio — Web App Render &amp; Application Android Native (H.264/HEVC MP4, Prompteur 10 min, Audit Social &amp; SEO).
+    <span data-i18n="footerCopy">BlowUp Studio — Studio Web &amp; Application Android publique (Prompteur 10 min, Scripts IA, MP4 H.264/HEVC &amp; SEO).</span>
+    • <a href="/confidentialite" data-i18n="footerPrivacy">Confidentialité &amp; Conditions</a>
   </footer>
 
   <!-- Quick 3-Slide Feature Tour Modal -->
@@ -451,12 +457,13 @@ Enregistre cette vidéo et abonne-toi pour la suite !</div>
       <h2 id="tourTitle" style="margin-top:10px;">Création Vidéo &amp; Scripts 10 min</h2>
       <p id="tourBody" style="color:var(--text-muted);"></p>
       <div style="display:flex;justify-content:space-between;gap:10px;margin-top:16px;">
-        <button id="closeTourBtn" class="btn" type="button">Fermer</button>
+        <button id="closeTourBtn" class="btn" type="button" data-i18n="closeBtn">Fermer</button>
         <button id="nextTourBtn" class="btn btn-primary" type="button">Suivant</button>
       </div>
     </div>
   </div>
 
+  <script src="/apk-link.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

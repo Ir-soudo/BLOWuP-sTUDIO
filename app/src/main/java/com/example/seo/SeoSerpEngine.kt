@@ -232,7 +232,8 @@ object SeoSerpEngine {
             "/prompteur" to "0.9",
             "/scripts" to "0.9",
             "/croissance" to "0.9",
-            "/seo" to "0.8"
+            "/seo" to "0.8",
+            "/confidentialite" to "0.6"
         )
         val entries = urls.joinToString("\n") { (path, priority) ->
             val loc = if (path == "/") "https://$domain/" else "https://$domain$path"
@@ -295,6 +296,7 @@ object SeoSerpEngine {
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
   <link rel="canonical" href="$canonical" />
   <link rel="alternate" hreflang="fr" href="$canonical" />
+  <link rel="alternate" hreflang="x-default" href="$canonical" />
 
   <!-- Open Graph & Social SERP -->
   <meta property="og:type" content="website" />
@@ -382,7 +384,7 @@ object SeoSerpEngine {
     </section>
   </main>
   <footer>
-    <p>© BlowUp Studio — Application Android de création vidéo et croissance sociale.</p>
+    <p>© BlowUp Studio — Application Android et Web de création vidéo et croissance sociale. <a href="${canonical}confidentialite">Confidentialité &amp; Conditions</a></p>
   </footer>
 </body>
 </html>

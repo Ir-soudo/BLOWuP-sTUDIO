@@ -12,18 +12,141 @@
   const loginSubmitBtn = document.getElementById('loginSubmitBtn');
 
   const DEFAULT_GITHUB_REPO = 'Ir-soudo/BLOWuP-sTUDIO';
-  const DIRECT_APK_URL = `https://github.com/${DEFAULT_GITHUB_REPO}/releases/latest/download/BlowUpStudio-debug.apk`;
+  const DIRECT_APK_URL = `https://github.com/${DEFAULT_GITHUB_REPO}/releases/latest/download/BlowUpStudio.apk`;
+  const STORAGE_LANG_KEY = 'blowup_web_lang';
+
+  const I18N = {
+    fr: {
+      guest: 'Invité',
+      localSession: 'Session locale',
+      signOut: 'Déconnexion',
+      heroBadge: 'Studio Créateur Public • Web & Android',
+      heroTitle: 'BlowUp Studio : filme au prompteur, structure tes vidéos et accélère ta croissance',
+      heroDesc: 'Utilise les outils Web directement dans ton navigateur (prompteur caméra, planificateur de séquences, simulateur de croissance & SEO) ou installe l’application Android native en 1 clic pour débloquer l’IA Gemini et l’export MP4 H.264/HEVC.',
+      downloadApk: 'Télécharger l’APK Android (1 clic)',
+      viewReleases: 'Dernière version officielle',
+      openTour: 'Découvrir les 3 étapes',
+      navStudio: 'Studio Web',
+      navPrompter: 'Guide Prompteur 4K',
+      navScripts: 'Scripts IA TikTok & Reels',
+      navGrowth: 'Audit Croissance',
+      navSeo: 'SEO Google & SERP',
+      tabPrompter: 'Prompteur & Caméra 8K',
+      tabGrowth: 'Audit & Croissance',
+      tabScripts: 'Scripts & Timeline 10 min',
+      tabSeo: 'SEO & Google SERP',
+      startCamera: 'Activer la caméra',
+      recordBtn: 'Enregistrer',
+      stopBtn: 'Arrêter REC',
+      scrollBtn: 'Défiler prompteur',
+      pauseScrollBtn: 'Pause prompteur',
+      snapshotBtn: 'Capture PNG (Canvas)',
+      apkBlockTitle: '1. Application Android officielle (APK 1 clic)',
+      apkBlockDesc: 'La version publique BlowUpStudio.apk est disponible gratuitement en téléchargement direct. Touche simplement le bouton ci-dessus depuis ton téléphone Android pour l’installer et profiter de Gemini IA + export MP4 matériel.',
+      webBlockTitle: '2. Studio Web mondial instantané',
+      webBlockDesc: 'Accessible partout dans le monde sans installation ni compte requis, avec prompteur navigateur, simulateur multi-plateforme, balisage Schema.org et page de confidentialité publique.',
+      footerCopy: 'BlowUp Studio — Studio Web & Application Android publique (Prompteur 10 min, Scripts IA, MP4 H.264/HEVC & SEO).',
+      footerPrivacy: 'Confidentialité & Conditions',
+      closeBtn: 'Fermer',
+      nextBtn: 'Suivant',
+      finishBtn: 'Terminer',
+      runAuditBtn: 'Calculer l’audit & les projections',
+      buildTimelineBtn: 'Structurer la timeline',
+      sendToPrompterBtn: 'Envoyer dans le Prompteur',
+      copyJsonLdBtn: 'Copier JSON-LD VideoObject'
+    },
+    en: {
+      guest: 'Guest',
+      localSession: 'Local session',
+      signOut: 'Sign out',
+      heroBadge: 'Public Creator Studio • Web & Android Worldwide',
+      heroTitle: 'BlowUp Studio: film with a teleprompter, structure videos and accelerate growth',
+      heroDesc: 'Use the instant Web studio right in your browser (camera teleprompter, 10-min timeline planner, growth & SEO simulator) or install the native Android app in 1 click to unlock Gemini AI and hardware MP4 H.264/HEVC export.',
+      downloadApk: 'Download Android APK (1 click)',
+      viewReleases: 'Official releases',
+      openTour: '3-step tour',
+      navStudio: 'Web Studio',
+      navPrompter: '4K Prompter Guide',
+      navScripts: 'AI Scripts & Timelines',
+      navGrowth: 'Growth Audit',
+      navSeo: 'Google SEO & SERP',
+      tabPrompter: 'Prompter & 8K Camera',
+      tabGrowth: 'Growth Audit',
+      tabScripts: 'Scripts & 10-min Timeline',
+      tabSeo: 'SEO & Google SERP',
+      startCamera: 'Enable camera',
+      recordBtn: 'Record',
+      stopBtn: 'Stop REC',
+      scrollBtn: 'Start teleprompter',
+      pauseScrollBtn: 'Pause teleprompter',
+      snapshotBtn: 'PNG Snapshot (Canvas)',
+      apkBlockTitle: '1. Official Android App (1-Click APK)',
+      apkBlockDesc: 'The public BlowUpStudio.apk release is available worldwide for free. Tap the download button above on your Android phone to unlock Gemini AI scripting, video coaching, and hardware MP4 export.',
+      webBlockTitle: '2. Instant Worldwide Web Studio',
+      webBlockDesc: 'Available globally in your browser with zero setup required, featuring live teleprompter controls, multi-platform growth modeling, Schema.org markup, and a public privacy policy.',
+      footerCopy: 'BlowUp Studio — Public Web & Android Creator Studio (10-min Teleprompter, AI Scripts, MP4 H.264/HEVC & SEO).',
+      footerPrivacy: 'Privacy & Terms',
+      closeBtn: 'Close',
+      nextBtn: 'Next',
+      finishBtn: 'Done',
+      runAuditBtn: 'Calculate audit & projections',
+      buildTimelineBtn: 'Build timeline',
+      sendToPrompterBtn: 'Send to Teleprompter',
+      copyJsonLdBtn: 'Copy VideoObject JSON-LD'
+    }
+  };
+
+  function getInitialLang() {
+    const saved = localStorage.getItem(STORAGE_LANG_KEY);
+    if (saved === 'fr' || saved === 'en') return saved;
+    const browserLang = (navigator.language || 'en').toLowerCase();
+    return browserLang.startsWith('fr') ? 'fr' : 'en';
+  }
+  let currentLang = getInitialLang();
+  const langToggleBtn = document.getElementById('langToggleBtn');
+
+  function t(key) {
+    return (I18N[currentLang] && I18N[currentLang][key]) || I18N.fr[key] || key;
+  }
+
+  function applyTranslations() {
+    document.documentElement.lang = currentLang;
+    if (langToggleBtn) {
+      langToggleBtn.textContent = currentLang === 'fr' ? 'FR • Switch to EN' : 'EN • Passer en FR';
+    }
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (key) el.textContent = t(key);
+    });
+    const runAudit = document.getElementById('runAuditBtn');
+    if (runAudit) runAudit.textContent = t('runAuditBtn');
+    const buildTimeline = document.getElementById('buildTimelineBtn');
+    if (buildTimeline) buildTimeline.textContent = t('buildTimelineBtn');
+    const sendPrompter = document.getElementById('sendToPrompterBtn');
+    if (sendPrompter) sendPrompter.textContent = t('sendToPrompterBtn');
+    const copyJsonLd = document.getElementById('copyJsonLdBtn');
+    if (copyJsonLd) copyJsonLd.textContent = t('copyJsonLdBtn');
+    refreshUserUi();
+  }
+
+  if (langToggleBtn) {
+    langToggleBtn.addEventListener('click', () => {
+      currentLang = currentLang === 'fr' ? 'en' : 'fr';
+      localStorage.setItem(STORAGE_LANG_KEY, currentLang);
+      applyTranslations();
+    });
+  }
 
   function refreshUserUi() {
     const saved = localStorage.getItem(STORAGE_USER_KEY);
     if (saved) {
       const user = JSON.parse(saved);
       activeUserLabel.textContent = user.displayName || user.identifier;
-      authToggleBtn.textContent = 'Déconnexion';
+      authToggleBtn.textContent = t('signOut');
       authCard.classList.add('hidden');
     } else {
-      activeUserLabel.textContent = 'Invité';
-      authToggleBtn.textContent = 'Session locale';
+      activeUserLabel.textContent = t('guest');
+      authToggleBtn.textContent = t('localSession');
     }
   }
 
@@ -44,13 +167,13 @@
     localStorage.setItem(STORAGE_USER_KEY, JSON.stringify({ identifier, displayName }));
     refreshUserUi();
   });
-  refreshUserUi();
+  applyTranslations();
 
-  // --- Direct 1-Click GitHub Releases APK Link ---
+  // --- Direct 1-Click GitHub Releases APK Link (apk-link.js upgrades/falls back automatically) ---
   const apkDownloadLink = document.getElementById('apkDownloadLink');
-  if (apkDownloadLink) {
+  if (apkDownloadLink && !apkDownloadLink.getAttribute('href')) {
     apkDownloadLink.href = DIRECT_APK_URL;
-    apkDownloadLink.setAttribute('download', 'BlowUpStudio-debug.apk');
+    apkDownloadLink.setAttribute('download', 'BlowUpStudio.apk');
     apkDownloadLink.target = '_blank';
     apkDownloadLink.rel = 'noopener noreferrer';
   }
@@ -81,23 +204,42 @@
   else activateTab('prompter');
 
   // --- 3-Slide Interactive Feature Tour ---
-  const tourSlides = [
-    {
-      badge: '1 / 3 • Création Vidéo',
-      title: 'Timelines jusqu’à 10 minutes',
-      body: 'Découpe tes vidéos longues en séquences rythmées de 30 à 50 secondes pour éviter le décrochage et envoyer le script directement dans le prompteur.'
-    },
-    {
-      badge: '2 / 3 • Croissance & SEO',
-      title: 'Audit TikTok, YouTube, Instagram & Facebook',
-      body: 'Visualise ton plan Avant / Après BlowUp Studio, simule ta croissance à 7, 30 et 90 jours et génère ton aperçu Google SERP.'
-    },
-    {
-      badge: '3 / 3 • Prompteur & Capture HD/4K/8K',
-      title: 'Filme en 1 prise sur Web ou Android',
-      body: 'Sélectionne ta caméra, active le défilement miroir et enregistre jusqu’à 10 minutes en haute résolution, puis exporte ton fichier vidéo.'
-    }
-  ];
+  const tourSlidesByLang = {
+    fr: [
+      {
+        badge: '1 / 3 • Création Vidéo',
+        title: 'Timelines jusqu’à 10 minutes',
+        body: 'Découpe tes vidéos longues en séquences rythmées de 30 à 50 secondes pour éviter le décrochage et envoyer le script directement dans le prompteur.'
+      },
+      {
+        badge: '2 / 3 • Croissance & SEO',
+        title: 'Audit TikTok, YouTube, Instagram & Facebook',
+        body: 'Visualise ton plan Avant / Après BlowUp Studio, simule ta croissance à 7, 30 et 90 jours et génère ton aperçu Google SERP.'
+      },
+      {
+        badge: '3 / 3 • Prompteur & Capture HD/4K/8K',
+        title: 'Filme en 1 prise sur Web ou Android',
+        body: 'Sélectionne ta caméra, active le défilement miroir et enregistre jusqu’à 10 minutes en haute résolution, puis exporte ton fichier vidéo.'
+      }
+    ],
+    en: [
+      {
+        badge: '1 / 3 • Video Creation',
+        title: 'Timelines up to 10 minutes',
+        body: 'Split long-form videos into fast-paced 30–50s segments to keep retention high and send scripts straight to your teleprompter.'
+      },
+      {
+        badge: '2 / 3 • Growth & SEO',
+        title: 'TikTok, YouTube, Instagram & Facebook Audit',
+        body: 'Compare Before / After BlowUp Studio positioning, simulate 7/30/90-day growth, and preview your Google SERP metadata.'
+      },
+      {
+        badge: '3 / 3 • Prompter & HD/4K/8K Capture',
+        title: 'Film in 1 take on Web or Android',
+        body: 'Choose your camera, turn on mirror mode, and record up to 10 minutes in crisp quality with clean local export.'
+      }
+    ]
+  };
   let tourIndex = 0;
   const tourModal = document.getElementById('tourModal');
   const openTourBtn = document.getElementById('openTourBtn');
@@ -108,11 +250,12 @@
   const tourBody = document.getElementById('tourBody');
 
   function renderTour() {
-    const s = tourSlides[tourIndex];
+    const slides = tourSlidesByLang[currentLang] || tourSlidesByLang.fr;
+    const s = slides[tourIndex];
     tourStepBadge.textContent = s.badge;
     tourTitle.textContent = s.title;
     tourBody.textContent = s.body;
-    nextTourBtn.textContent = tourIndex === tourSlides.length - 1 ? 'Terminer' : 'Suivant';
+    nextTourBtn.textContent = tourIndex === slides.length - 1 ? t('finishBtn') : t('nextBtn');
   }
 
   openTourBtn.addEventListener('click', () => {
@@ -122,7 +265,8 @@
   });
   closeTourBtn.addEventListener('click', () => tourModal.classList.add('hidden'));
   nextTourBtn.addEventListener('click', () => {
-    if (tourIndex < tourSlides.length - 1) {
+    const slides = tourSlidesByLang[currentLang] || tourSlidesByLang.fr;
+    if (tourIndex < slides.length - 1) {
       tourIndex += 1;
       renderTour();
     } else {
@@ -364,7 +508,7 @@
 
     mediaRecorder.onstop = () => {
       clearInterval(recordTimerInterval);
-      recordBtn.textContent = 'Enregistrer';
+      recordBtn.textContent = t('recordBtn');
       const mimeUsed = mediaRecorder.mimeType || bestMime || 'video/webm';
       const ext = mimeUsed.includes('mp4') ? 'mp4' : 'webm';
       const blob = new Blob(recordedChunks, { type: mimeUsed });
@@ -372,7 +516,9 @@
       const mb = (blob.size / (1024 * 1024)).toFixed(1);
       downloadRecordedLink.href = url;
       downloadRecordedLink.download = `BlowUp_Capture_${Date.now()}.${ext}`;
-      recordedSummaryText.textContent = `Capture terminée (${mb} Mo • ${mimeUsed.split(';')[0]})`;
+      recordedSummaryText.textContent = currentLang === 'en'
+        ? `Recording ready (${mb} MB • ${mimeUsed.split(';')[0]})`
+        : `Capture terminée (${mb} Mo • ${mimeUsed.split(';')[0]})`;
       recordedOutputCard.classList.remove('hidden');
     };
 
@@ -380,7 +526,7 @@
     recordStartedAt = Date.now();
     recordedOutputCard.classList.add('hidden');
     mediaRecorder.start(2000);
-    recordBtn.textContent = 'Arrêter REC';
+    recordBtn.textContent = t('stopBtn');
 
     recordTimerInterval = setInterval(() => {
       const elapsedSec = (Date.now() - recordStartedAt) / 1000;
@@ -419,12 +565,12 @@
     if (scrollInterval) {
       clearInterval(scrollInterval);
       scrollInterval = null;
-      scrollToggleBtn.textContent = 'Défiler prompteur';
+      scrollToggleBtn.textContent = t('scrollBtn');
     } else {
       scrollInterval = setInterval(() => {
         prompterOverlay.scrollTop += Number(scrollSpeedRange.value) * 1.1;
       }, 30);
-      scrollToggleBtn.textContent = 'Pause prompteur';
+      scrollToggleBtn.textContent = t('pauseScrollBtn');
     }
   });
   refreshCameraList();

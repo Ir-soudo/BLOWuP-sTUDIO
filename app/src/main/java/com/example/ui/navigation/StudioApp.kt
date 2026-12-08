@@ -1,5 +1,7 @@
 package com.example.ui.navigation
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Share
@@ -488,7 +491,7 @@ fun StudioApp(
                                 )
                             }
                             Text(
-                                text = "Forfait : Personnel 100 % Gratuit (sur cet appareil)",
+                                text = "Accès : Studio Créateur Public — 100 % Gratuit",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = ViralEmerald
                             )
@@ -520,6 +523,27 @@ fun StudioApp(
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Revoir le guide interactif", fontWeight = FontWeight.SemiBold)
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                val intent = Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://blowup-studio.onrender.com/confidentialite")
+                                )
+                                context.startActivity(intent)
+                            }
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ViralEmerald),
+                        border = BorderStroke(1.dp, ViralEmerald.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("privacy_policy_button")
+                    ) {
+                        Icon(Icons.Rounded.Policy, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Confidentialité & Conditions", fontWeight = FontWeight.SemiBold)
                     }
 
                     OutlinedButton(

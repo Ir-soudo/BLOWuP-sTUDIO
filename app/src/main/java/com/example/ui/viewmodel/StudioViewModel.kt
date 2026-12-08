@@ -12,7 +12,10 @@ import com.example.core.Mp4ResolutionTarget
 import com.example.core.assembleVideoClips
 import com.example.core.exportProjectToMp4
 import com.example.core.extractVideoKeyframes
+import com.example.data.ai.AiConnectionDiagnosticReport
+import com.example.data.ai.AiFailureException
 import com.example.data.ai.BlowUpAiService
+import com.example.data.ai.classifyAiFailure
 import com.example.data.model.AccountAuditResult
 import com.example.data.model.AccountMetricsInput
 import com.example.data.model.AnalysisMode
@@ -142,6 +145,9 @@ class StudioViewModel(
     private val _videoSeoState = MutableStateFlow<AiActionState<VideoSeoPack>>(AiActionState.Idle)
     val videoSeoState: StateFlow<AiActionState<VideoSeoPack>> = _videoSeoState.asStateFlow()
 
+    private val _aiDiagnosticState = MutableStateFlow<AiActionState<AiConnectionDiagnosticReport>>(AiActionState.Idle)
+    val aiDiagnosticState: StateFlow<AiActionState<AiConnectionDiagnosticReport>> = _aiDiagnosticState.asStateFlow()
+
     private val _assemblyState = MutableStateFlow<AssemblyUiState>(AssemblyUiState.Idle)
     val assemblyState: StateFlow<AssemblyUiState> = _assemblyState.asStateFlow()
 
@@ -261,15 +267,13 @@ class StudioViewModel(
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Script generation timed out", e)
                 _scriptGenProgress.value = null
-                _scriptGenState.value = AiActionState.Error("L'IA met trop de temps à répondre. Réessaie.")
+                _scriptGenState.value = AiActionState.Error(formatAiFailureMessage(e))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Script generation failed", e)
                 _scriptGenProgress.value = null
-                _scriptGenState.value = AiActionState.Error(
-                    e.localizedMessage ?: "Impossible de générer le script."
-                )
+                _scriptGenState.value = AiActionState.Error(formatAiFailureMessage(e))
             }
         }
     }
@@ -311,7 +315,7 @@ class StudioViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Extend timeline failed", e)
-                _snackbarMessage.value = e.localizedMessage ?: "Impossible de prolonger la timeline."
+                _snackbarMessage.value = formatAiFailureMessage(e)
             } finally {
                 _busySequenceKey.value = null
             }
@@ -349,7 +353,7 @@ class StudioViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Sequence regenerate failed", e)
-                _snackbarMessage.value = e.localizedMessage ?: "Impossible de régénérer cette séquence."
+                _snackbarMessage.value = formatAiFailureMessage(e)
             } finally {
                 _busySequenceKey.value = null
             }
@@ -405,14 +409,12 @@ class StudioViewModel(
                 )
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Script analysis timed out", e)
-                _coachState.value = AiActionState.Error("Temps dépassé. Réessaie l'analyse.")
+                _coachState.value = AiActionState.Error(formatAiFailureMessage(e))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Script analysis failed", e)
-                _coachState.value = AiActionState.Error(
-                    e.localizedMessage ?: "Échec de l'analyse IA."
-                )
+                _coachState.value = AiActionState.Error(formatAiFailureMessage(e))
             }
         }
     }
@@ -445,14 +447,12 @@ class StudioViewModel(
                 )
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Video analysis timed out", e)
-                _coachState.value = AiActionState.Error("Analyse vidéo trop longue. Réessaie.")
+                _coachState.value = AiActionState.Error(formatAiFailureMessage(e))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Video analysis failed", e)
-                _coachState.value = AiActionState.Error(
-                    e.localizedMessage ?: "Impossible d'analyser cette vidéo."
-                )
+                _coachState.value = AiActionState.Error(formatAiFailureMessage(e))
             } finally {
                 extractedFrames.forEach { bmp ->
                     if (!bmp.isRecycled) bmp.recycle()
@@ -485,14 +485,12 @@ class StudioViewModel(
                 _snackbarMessage.value = "Audit ${SocialPlatform.fromRaw(finalAudit.platform).shortLabel} prêt pour ${finalAudit.displayHandle} !"
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Account audit timed out", e)
-                _accountAuditActionState.value = AiActionState.Error("Temps dépassé. Réessaie l'audit.")
+                _accountAuditActionState.value = AiActionState.Error(formatAiFailureMessage(e))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Account audit failed", e)
-                _accountAuditActionState.value = AiActionState.Error(
-                    e.localizedMessage ?: "Impossible d'analyser ce compte pour le moment."
-                )
+                _accountAuditActionState.value = AiActionState.Error(formatAiFailureMessage(e))
             }
         }
     }
@@ -695,14 +693,12 @@ class StudioViewModel(
                 _captionsState.value = AiActionState.Success(result)
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Captions generation timed out", e)
-                _captionsState.value = AiActionState.Error("Temps dépassé. Réessaie.")
+                _captionsState.value = AiActionState.Error(formatAiFailureMessage(e))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Captions generation failed", e)
-                _captionsState.value = AiActionState.Error(
-                    e.localizedMessage ?: "Erreur lors de la génération des légendes."
-                )
+                _captionsState.value = AiActionState.Error(formatAiFailureMessage(e))
             }
         }
     }
@@ -727,16 +723,38 @@ class StudioViewModel(
                 _videoSeoState.value = AiActionState.Success(pack)
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Video SEO generation timed out", e)
-                _videoSeoState.value = AiActionState.Error("Temps dépassé. Réessaie l'optimisation SERP.")
+                _videoSeoState.value = AiActionState.Error(formatAiFailureMessage(e))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Video SEO generation failed", e)
-                _videoSeoState.value = AiActionState.Error(
-                    e.localizedMessage ?: "Erreur lors de l'optimisation SEO."
-                )
+                _videoSeoState.value = AiActionState.Error(formatAiFailureMessage(e))
             }
         }
+    }
+
+    fun runAiConnectionDiagnostic() {
+        viewModelScope.launch {
+            _aiDiagnosticState.value = AiActionState.Loading
+            try {
+                val report = aiService.testAiConnection()
+                _aiDiagnosticState.value = AiActionState.Success(report)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "AI connection diagnostic failed", e)
+                _aiDiagnosticState.value = AiActionState.Error(formatAiFailureMessage(e))
+            }
+        }
+    }
+
+    fun resetAiDiagnostic() {
+        _aiDiagnosticState.value = AiActionState.Idle
+    }
+
+    private fun formatAiFailureMessage(e: Throwable): String {
+        val info = (e as? AiFailureException)?.failure ?: classifyAiFailure(e)
+        return info.formatUserMessage()
     }
 
     private fun unwrapStreamError(error: Throwable, fallbackMsg: String): UiState.Error {

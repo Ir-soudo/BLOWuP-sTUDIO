@@ -68,6 +68,7 @@ import com.example.ui.components.GradientActionButton
 import com.example.ui.components.GrowthProjectionPanel
 import com.example.ui.components.PlatformChipRow
 import com.example.ui.components.StudioBadge
+import com.example.ui.components.TestAiConnectionButton
 import com.example.ui.theme.BlowPink
 import com.example.ui.theme.BlowViolet
 import com.example.ui.theme.StudioOutline
@@ -93,7 +94,9 @@ fun GrowthAuditScreen(
     onAnalyzeAccount: (AccountMetricsInput) -> Unit,
     onUpdateAuditMetrics: (AccountAuditResult, Long, Long, Int, Double) -> Unit,
     onDeleteAudit: (String) -> Unit,
-    onLaunchScriptFromAngle: (String, SocialPlatform) -> Unit
+    onLaunchScriptFromAngle: (String, SocialPlatform) -> Unit,
+    onTestAiConnection: () -> Unit = {},
+    isTestingAi: Boolean = false
 ) {
     var activeSubTab by rememberSaveable { mutableStateOf(GrowthScreenTab.AUDIT) }
 
@@ -465,6 +468,11 @@ fun GrowthAuditScreen(
                                 if (auditActionState is AiActionState.Error) {
                                     ErrorBanner(message = auditActionState.message)
                                 }
+
+                                TestAiConnectionButton(
+                                    loading = isTestingAi,
+                                    onClick = onTestAiConnection
+                                )
                             }
                         }
                     }

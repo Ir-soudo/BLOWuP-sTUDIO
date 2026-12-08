@@ -83,9 +83,11 @@ import com.example.auth.LocalAuthManager
 import com.example.data.ai.BlowUpAiService
 import com.example.data.local.BlowUpDatabase
 import com.example.data.repository.CreatorRepository
+import com.example.ui.components.AiConnectionDiagnosticDialog
 import com.example.ui.components.AppSeoSerpHubDialog
 import com.example.ui.components.BlowUpLogoMark
 import com.example.ui.components.StudioBadge
+import com.example.ui.viewmodel.AiActionState
 import com.example.ui.screens.CoachScreen
 import com.example.ui.screens.GrowthAuditScreen
 import com.example.ui.screens.PublishScreen
@@ -159,6 +161,7 @@ fun StudioApp(
     val accountAuditActionState by viewModel.accountAuditActionState.collectAsStateWithLifecycle()
     val captionsState by viewModel.captionsState.collectAsStateWithLifecycle()
     val videoSeoState by viewModel.videoSeoState.collectAsStateWithLifecycle()
+    val aiDiagnosticState by viewModel.aiDiagnosticState.collectAsStateWithLifecycle()
     val assemblyState by viewModel.assemblyState.collectAsStateWithLifecycle()
     val mp4ExportState by viewModel.mp4ExportState.collectAsStateWithLifecycle()
     val activePrompterTitle by viewModel.activePrompterTitle.collectAsStateWithLifecycle()
@@ -381,7 +384,9 @@ fun StudioApp(
                             onLaunchScriptFromAngle = { angle, platform ->
                                 viewModel.setPendingScriptDraft(angle, platform)
                                 currentTab = StudioTab.SCRIPTS
-                            }
+                            },
+                            onTestAiConnection = { viewModel.runAiConnectionDiagnostic() },
+                            isTestingAi = aiDiagnosticState is AiActionState.Loading
                         )
 
                         StudioTab.COACH -> CoachScreen(
@@ -398,7 +403,9 @@ fun StudioApp(
                                 currentTab = StudioTab.PROMPTER
                             },
                             onDeleteAnalysis = { viewModel.deleteAnalysis(it) },
-                            onNotify = { viewModel.showMessage(it) }
+                            onNotify = { viewModel.showMessage(it) },
+                            onTestAiConnection = { viewModel.runAiConnectionDiagnostic() },
+                            isTestingAi = aiDiagnosticState is AiActionState.Loading
                         )
 
                         StudioTab.PROMPTER -> TeleprompterScreen(
@@ -576,6 +583,15 @@ fun StudioApp(
     if (showSeoHubDialog) {
         AppSeoSerpHubDialog(
             onDismiss = { showSeoHubDialog = false },
+            onNotify = { viewModel.showMessage(it) }
+        )
+    }
+
+    if (aiDiagnosticState !is AiActionState.Idle) {
+        AiConnectionDiagnosticDialog(
+            state = aiDiagnosticState,
+            onRetest = { viewModel.runAiConnectionDiagnostic() },
+            onDismiss = { viewModel.resetAiDiagnostic() },
             onNotify = { viewModel.showMessage(it) }
         )
     }

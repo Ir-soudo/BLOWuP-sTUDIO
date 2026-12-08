@@ -66,6 +66,7 @@ import com.example.ui.components.ErrorBanner
 import com.example.ui.components.GradientActionButton
 import com.example.ui.components.PlatformChipRow
 import com.example.ui.components.StudioBadge
+import com.example.ui.components.TestAiConnectionButton
 import com.example.ui.components.ViralScoreGauge
 import com.example.ui.theme.BlowPink
 import com.example.ui.theme.BlowViolet
@@ -86,7 +87,9 @@ fun CoachScreen(
     onAnalyzeScript: (String, String, SocialPlatform) -> Unit,
     onUseRewrittenHookInPrompter: (String, String) -> Unit,
     onDeleteAnalysis: (String) -> Unit,
-    onNotify: (String) -> Unit
+    onNotify: (String) -> Unit,
+    onTestAiConnection: () -> Unit = {},
+    isTestingAi: Boolean = false
 ) {
     val context = LocalContext.current
     var mode by rememberSaveable { mutableStateOf(AnalysisMode.VIDEO) }
@@ -287,6 +290,11 @@ fun CoachScreen(
                         if (coachState is AiActionState.Error) {
                             ErrorBanner(message = coachState.message)
                         }
+
+                        TestAiConnectionButton(
+                            loading = isTestingAi,
+                            onClick = onTestAiConnection
+                        )
                     }
                 }
             }

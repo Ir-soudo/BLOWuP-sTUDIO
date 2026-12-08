@@ -2,8 +2,10 @@ package com.example.data.ai
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.util.Log
 import com.example.core.ensureFirebaseInitialized
+import com.example.core.ensureValidAppCheckToken
 import com.example.data.growth.GrowthProjectionEngine
 import com.example.data.model.AccountAuditResult
 import com.example.data.model.AccountMetricsInput
@@ -21,12 +23,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
-import com.google.firebase.ai.type.QuotaExceededException
-import com.google.firebase.ai.type.RequestTimeoutException
-import com.google.firebase.ai.type.ResponseStoppedException
 import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.ServerException
-import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
@@ -38,33 +35,9 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.UnknownHostException
 import kotlin.math.ceil
 
 private const val TAG = "BlowUpAiService"
-private const val PRIMARY_MODEL = "gemini-4-hydrogen"
-private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
-private const val PRIMARY_TIMEOUT_MS = 28_000L
-private const val FALLBACK_TIMEOUT_MS = 40_000L
-
-private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:404|429|503|504)\\b")
-private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
-private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
-    "unavailable",
-    "overloaded",
-    "high demand",
-    "resource exhausted",
-    "resource_exhausted",
-    "quota",
-    "rate limit",
-    "too many requests",
-    "deadline exceeded",
-    "not found",
-    "model not found",
-    "unknown model",
-)
 
 class BlowUpAiService(
     private val appContext: Context? = null
@@ -226,112 +199,76 @@ class BlowUpAiService(
     }
 
     private fun buildModel(
-        modelName: String,
-        level: ThinkingLevel,
-        schema: Schema
-    ): GenerativeModel = Firebase.ai.generativeModel(
-        modelName = modelName,
-        generationConfig = generationConfig {
-            responseMimeType = "application/json"
-            responseSchema = schema
-            maxOutputTokens = 8192
-            thinkingConfig = thinkingConfig {
-                thinkingLevel = level
-            }
-        },
-        systemInstruction = creatorCoachInstruction
-    )
-
-    private val primaryScriptModel by lazy { buildModel(PRIMARY_MODEL, ThinkingLevel.LOW, scriptSchema) }
-    private val fallbackScriptModel by lazy { buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, scriptSchema) }
-
-    private val primaryTimelinePlanModel by lazy { buildModel(PRIMARY_MODEL, ThinkingLevel.LOW, timelinePlanSchema) }
-    private val fallbackTimelinePlanModel by lazy { buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, timelinePlanSchema) }
-
-    private val primarySequenceBatchModel by lazy { buildModel(PRIMARY_MODEL, ThinkingLevel.LOW, sequenceBatchSchema) }
-    private val fallbackSequenceBatchModel by lazy { buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, sequenceBatchSchema) }
-
-    private val primarySingleSequenceModel by lazy { buildModel(PRIMARY_MODEL, ThinkingLevel.LOW, singleSequenceSchema) }
-    private val fallbackSingleSequenceModel by lazy { buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, singleSequenceSchema) }
-
-    private val primaryAnalysisModel by lazy { buildModel(PRIMARY_MODEL, ThinkingLevel.LOW, analysisSchema) }
-    private val fallbackAnalysisModel by lazy { buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, analysisSchema) }
-
-    private val primaryCaptionsModel by lazy { buildModel(PRIMARY_MODEL, ThinkingLevel.LOW, captionsSchema) }
-    private val fallbackCaptionsModel by lazy { buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, captionsSchema) }
-
-    private val primaryVideoSeoModel by lazy { buildModel(PRIMARY_MODEL, ThinkingLevel.LOW, videoSeoSchema) }
-    private val fallbackVideoSeoModel by lazy { buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, videoSeoSchema) }
-
-    private val primaryAccountAuditModel by lazy { buildModel(PRIMARY_MODEL, ThinkingLevel.LOW, accountAuditSchema) }
-    private val fallbackAccountAuditModel by lazy { buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, accountAuditSchema) }
-
-    private fun isFailoverEligibleFailure(e: Exception): Boolean {
-        if (e is RequestTimeoutException || e is QuotaExceededException || e is ResponseStoppedException) {
-            return true
-        }
-        if (isNetworkConnectivityFailure(e)) {
-            return false
-        }
-        val combined = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
-        if ("app check" in combined ||
-            "attestation" in combined ||
-            NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(combined)
-        ) {
-            return false
-        }
-        if (e is ServerException) {
-            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(combined) ||
-                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in combined }
-        }
-        return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(combined) ||
-            TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in combined }
+        spec: AiModelSpec,
+        schema: Schema?,
+        includeThinking: Boolean,
+        useSystemInstruction: Boolean = true
+    ): GenerativeModel {
+        val thinking = if (includeThinking) spec.defaultThinkingLevel else null
+        return Firebase.ai.generativeModel(
+            modelName = spec.modelName,
+            generationConfig = generationConfig {
+                if (schema != null) {
+                    responseMimeType = "application/json"
+                    responseSchema = schema
+                    maxOutputTokens = 8192
+                } else {
+                    maxOutputTokens = 128
+                }
+                if (thinking != null) {
+                    thinkingConfig = thinkingConfig {
+                        thinkingLevel = thinking
+                    }
+                }
+            },
+            systemInstruction = if (useSystemInstruction) creatorCoachInstruction else null
+        )
     }
 
-    private fun isNetworkConnectivityFailure(e: Throwable): Boolean {
-        var cursor: Throwable? = e
-        while (cursor != null) {
-            if (cursor is UnknownHostException || cursor is ConnectException || cursor is NoRouteToHostException) {
-                return true
+    private inner class LazyModelChain(private val schema: Schema) {
+        private val modelsWithThinking: List<GenerativeModel> by lazy {
+            AiModelCatalog.MODEL_CHAIN.map { spec ->
+                buildModel(spec = spec, schema = schema, includeThinking = true)
             }
-            val msg = cursor.message.orEmpty().lowercase()
-            if ("unable to resolve host" in msg ||
-                "failed to connect" in msg ||
-                "network is unreachable" in msg ||
-                "software caused connection abort" in msg
-            ) {
-                return true
-            }
-            cursor = cursor.cause
         }
-        return false
+        private val modelsWithoutThinking: List<GenerativeModel> by lazy {
+            AiModelCatalog.MODEL_CHAIN.map { spec ->
+                buildModel(spec = spec, schema = schema, includeThinking = false)
+            }
+        }
+
+        fun get(index: Int, includeThinking: Boolean): GenerativeModel =
+            if (includeThinking) modelsWithThinking[index] else modelsWithoutThinking[index]
     }
 
-    private suspend fun <T> runWithFallback(
-        primary: GenerativeModel,
-        fallback: GenerativeModel,
-        block: suspend (GenerativeModel) -> T
-    ): T {
-        try {
-            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
-        } catch (e: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (!isFailoverEligibleFailure(e)) {
-                throw e
-            }
-            Log.w(TAG, "Primary model hit failover-eligible error; falling back", e)
-        }
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
-    }
+    private val scriptChain = LazyModelChain(scriptSchema)
+    private val timelinePlanChain = LazyModelChain(timelinePlanSchema)
+    private val sequenceBatchChain = LazyModelChain(sequenceBatchSchema)
+    private val singleSequenceChain = LazyModelChain(singleSequenceSchema)
+    private val analysisChain = LazyModelChain(analysisSchema)
+    private val captionsChain = LazyModelChain(captionsSchema)
+    private val videoSeoChain = LazyModelChain(videoSeoSchema)
+    private val accountAuditChain = LazyModelChain(accountAuditSchema)
 
-    private suspend fun collectJsonOnce(
+    private fun shouldFailoverToNextModel(failure: AiFailureInfo): Boolean =
+        when (failure.type) {
+            AiFailureType.MODEL_NOT_FOUND_404,
+            AiFailureType.QUOTA_429,
+            AiFailureType.SERVER_5XX,
+            AiFailureType.TIMEOUT,
+            AiFailureType.INVALID_JSON -> true
+
+            AiFailureType.APP_CHECK,
+            AiFailureType.PERMISSION_DENIED_403,
+            AiFailureType.NETWORK,
+            AiFailureType.FIREBASE_INIT,
+            AiFailureType.UNKNOWN -> false
+        }
+
+    private suspend fun collectStreamText(
         model: GenerativeModel,
         input: Content
-    ): JSONObject {
+    ): String {
         val buffer = StringBuilder()
         model.generateContentStream(input).collect { chunk ->
             val delta = chunk.text
@@ -339,72 +276,224 @@ class BlowUpAiService(
                 buffer.append(delta)
             }
         }
-        val raw = buffer.toString().trim()
+        return buffer.toString().trim()
+    }
+
+    private suspend fun collectJsonOnce(
+        model: GenerativeModel,
+        input: Content
+    ): JSONObject {
+        val raw = collectStreamText(model, input)
         if (raw.isBlank()) {
             throw JSONException("Empty JSON response from AI model")
         }
         return JSONObject(raw)
     }
 
-    private fun ensureFirebaseReady() {
+    private suspend fun ensureFirebaseAndAppCheckReady() {
         val ctx = appContext ?: return
-        ensureFirebaseInitialized(ctx).getOrThrow()
+        ensureFirebaseInitialized(ctx).getOrElse { err ->
+            Log.e(TAG, "Firebase initialization failed [${err::class.java.simpleName}]: ${err.message}", err)
+            throw AiFailureException(
+                failure = AiFailureInfo(
+                    type = AiFailureType.FIREBASE_INIT,
+                    technicalMessage = "${err::class.java.simpleName}: ${err.message.orEmpty()}"
+                ),
+                cause = err
+            )
+        }
+        ensureValidAppCheckToken(ctx)
     }
 
     private suspend fun streamJson(
-        primary: GenerativeModel,
-        fallback: GenerativeModel,
+        chain: LazyModelChain,
         input: Content
     ): JSONObject {
-        ensureFirebaseReady()
-        try {
-            return runWithFallback(primary, fallback) { model ->
-                collectJsonOnce(model, input)
-            }
-        } catch (e: JSONException) {
+        ensureFirebaseAndAppCheckReady()
+
+        val attemptedModels = mutableListOf<String>()
+        var lastError: Throwable? = null
+        var lastFailure: AiFailureInfo? = null
+
+        for ((index, spec) in AiModelCatalog.MODEL_CHAIN.withIndex()) {
             currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Truncated or invalid AI JSON response; retrying with fallback model", e)
-            return try {
-                withTimeout(FALLBACK_TIMEOUT_MS) {
-                    collectJsonOnce(fallback, input)
+            attemptedModels.add(spec.modelName)
+
+            val attemptOutcome = runCatching {
+                withTimeout(spec.timeoutMs) {
+                    collectJsonOnce(chain.get(index, includeThinking = true), input)
                 }
-            } catch (retryErr: JSONException) {
-                Log.e(TAG, "Fallback model also returned invalid JSON", retryErr)
-                throw IllegalStateException("Réponse IA incomplète. Réessaie dans un instant.", retryErr)
             }
-        } catch (e: IllegalStateException) {
-            if (e.message?.contains("FirebaseApp", ignoreCase = true) == true) {
-                Log.e(TAG, "FirebaseApp not initialized during AI call", e)
-                throw IllegalStateException(
-                    "Le service IA est momentanément indisponible. Mets l'application à jour ou réessaie plus tard.",
-                    e
+
+            if (attemptOutcome.isSuccess) {
+                return attemptOutcome.getOrThrow()
+            }
+
+            var error = attemptOutcome.exceptionOrNull()!!
+            if (error is CancellationException && error !is TimeoutCancellationException) {
+                throw error
+            }
+
+            if (spec.defaultThinkingLevel != null && isThinkingConfigUnsupportedError(error)) {
+                currentCoroutineContext().ensureActive()
+                Log.w(
+                    TAG,
+                    "Model ${spec.modelName} rejected thinkingConfig (400); retrying without thinkingConfig",
+                    error
                 )
+                val retryNoThinking = runCatching {
+                    withTimeout(spec.timeoutMs) {
+                        collectJsonOnce(chain.get(index, includeThinking = false), input)
+                    }
+                }
+                if (retryNoThinking.isSuccess) {
+                    return retryNoThinking.getOrThrow()
+                }
+                error = retryNoThinking.exceptionOrNull()!!
+                if (error is CancellationException && error !is TimeoutCancellationException) {
+                    throw error
+                }
             }
-            throw e
-        } catch (e: Exception) {
-            if (isNetworkConnectivityFailure(e)) {
-                Log.e(TAG, "Network failure during AI request", e)
-                throw IllegalStateException(
-                    "Connexion internet requise pour le Coach IA. Vérifie ton réseau et réessaie.",
-                    e
-                )
+
+            currentCoroutineContext().ensureActive()
+            Log.e(
+                TAG,
+                "Model ${spec.modelName} (${spec.roleLabel}) failed " +
+                    "[${error::class.java.simpleName}] message=${error.message} cause=${error.cause}",
+                error
+            )
+
+            val classified = classifyAiFailure(error, attemptedModels.toList())
+            lastError = error
+            lastFailure = classified
+
+            val hasNext = index < AiModelCatalog.MODEL_CHAIN.lastIndex
+            if (!hasNext || !shouldFailoverToNextModel(classified)) {
+                throw AiFailureException(classified, error)
             }
-            val msg = e.message.orEmpty()
-            val causeMsg = e.cause?.message.orEmpty()
-            val combined = "$msg $causeMsg"
-            if (combined.contains("app check", ignoreCase = true) ||
-                combined.contains("attestation", ignoreCase = true) ||
-                Regex("\\b403\\b").containsMatchIn(combined)
-            ) {
-                Log.e(TAG, "Firebase App Check / HTTP 403 error during AI request: $combined", e)
-                throw IllegalStateException(
-                    "Le service IA est momentanément indisponible. Mets l'application à jour ou réessaie plus tard.",
-                    e
-                )
-            }
-            Log.e(TAG, "Unexpected AI request failure: $combined", e)
-            throw e
+
+            Log.w(
+                TAG,
+                "Failing over from ${spec.modelName} (${classified.type}) to next model in chain..."
+            )
         }
+
+        val finalFailure = (lastFailure ?: AiFailureInfo(
+            type = AiFailureType.UNKNOWN,
+            technicalMessage = lastError?.message ?: "No AI models could execute."
+        )).copy(attemptedModels = attemptedModels.toList())
+        throw AiFailureException(finalFailure, lastError)
+    }
+
+    /**
+     * Teste l'état d'App Check puis envoie le mini-prompt « Réponds OK » à chaque modèle
+     * de la chaîne pour diagnostiquer précisément la connexion IA.
+     */
+    suspend fun testAiConnection(): AiConnectionDiagnosticReport {
+        var appCheckOk = true
+        var appCheckDetail = "Jeton App Check valide"
+        val ctx = appContext
+        if (ctx != null) {
+            try {
+                val token = ensureValidAppCheckToken(ctx)
+                appCheckDetail = "Jeton App Check obtenu (${token.length} car.)"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                appCheckOk = false
+                val classified = classifyAiFailure(e)
+                appCheckDetail = "${classified.type.name}: ${classified.technicalMessage}"
+                Log.e(TAG, "Diagnostic App Check preflight failed: $appCheckDetail", e)
+            }
+        }
+
+        val probeInput = content { text("Réponds OK") }
+        val results = mutableListOf<ModelDiagnosticResult>()
+
+        for (spec in AiModelCatalog.MODEL_CHAIN) {
+            currentCoroutineContext().ensureActive()
+            val startMs = SystemClock.elapsedRealtime()
+
+            var outcome = runCatching {
+                withTimeout(spec.timeoutMs) {
+                    collectStreamText(
+                        buildModel(
+                            spec = spec,
+                            schema = null,
+                            includeThinking = true,
+                            useSystemInstruction = false
+                        ),
+                        probeInput
+                    )
+                }
+            }
+
+            val firstErr = outcome.exceptionOrNull()
+            if (firstErr is CancellationException && firstErr !is TimeoutCancellationException) {
+                throw firstErr
+            }
+            if (firstErr != null && spec.defaultThinkingLevel != null && isThinkingConfigUnsupportedError(firstErr)) {
+                outcome = runCatching {
+                    withTimeout(spec.timeoutMs) {
+                        collectStreamText(
+                            buildModel(
+                                spec = spec,
+                                schema = null,
+                                includeThinking = false,
+                                useSystemInstruction = false
+                            ),
+                            probeInput
+                        )
+                    }
+                }
+            }
+
+            val latencyMs = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L)
+            val err = outcome.exceptionOrNull()
+            if (err is CancellationException && err !is TimeoutCancellationException) {
+                throw err
+            }
+
+            if (outcome.isSuccess) {
+                val reply = outcome.getOrNull().orEmpty()
+                results.add(
+                    ModelDiagnosticResult(
+                        modelName = spec.modelName,
+                        roleLabel = spec.roleLabel,
+                        success = reply.isNotBlank(),
+                        latencyMs = latencyMs,
+                        errorType = if (reply.isBlank()) AiFailureType.INVALID_JSON else null,
+                        technicalMessage = if (reply.isNotBlank()) "Réponse reçue" else "Réponse vide du modèle",
+                        responsePreview = reply.take(80).ifBlank { null }
+                    )
+                )
+            } else {
+                val safeErr = err!!
+                Log.e(
+                    TAG,
+                    "Diagnostic probe failed on ${spec.modelName} [${safeErr::class.java.simpleName}]",
+                    safeErr
+                )
+                val classified = classifyAiFailure(safeErr, listOf(spec.modelName))
+                results.add(
+                    ModelDiagnosticResult(
+                        modelName = spec.modelName,
+                        roleLabel = spec.roleLabel,
+                        success = false,
+                        latencyMs = latencyMs,
+                        errorType = classified.type,
+                        httpStatus = classified.httpStatus,
+                        technicalMessage = classified.technicalMessage
+                    )
+                )
+            }
+        }
+
+        return AiConnectionDiagnosticReport(
+            appCheckOk = appCheckOk,
+            appCheckDetail = appCheckDetail,
+            modelResults = results
+        )
     }
 
     /**
@@ -481,9 +570,8 @@ class BlowUpAiService(
         }
 
         val planJson = streamJson(
-            primaryTimelinePlanModel,
-            fallbackTimelinePlanModel,
-            content { text(planPrompt) }
+            chain = timelinePlanChain,
+            input = content { text(planPrompt) }
         )
 
         val title = planJson.optString("title", topic).take(160)
@@ -543,9 +631,8 @@ class BlowUpAiService(
             }
 
             val batchJson = streamJson(
-                primarySequenceBatchModel,
-                fallbackSequenceBatchModel,
-                content { text(batchPrompt) }
+                chain = sequenceBatchChain,
+                input = content { text(batchPrompt) }
             )
 
             val parsedArray = batchJson.optJSONArray("sequences")
@@ -637,9 +724,8 @@ class BlowUpAiService(
         }
 
         val json = streamJson(
-            primaryScriptModel,
-            fallbackScriptModel,
-            content { text(promptText) }
+            chain = scriptChain,
+            input = content { text(promptText) }
         )
 
         val title = json.optString("title", topic).take(160)
@@ -709,9 +795,8 @@ class BlowUpAiService(
         }
 
         val json = streamJson(
-            primarySingleSequenceModel,
-            fallbackSingleSequenceModel,
-            content { text(prompt) }
+            chain = singleSequenceChain,
+            input = content { text(prompt) }
         )
 
         return ScriptSequence(
@@ -757,9 +842,8 @@ class BlowUpAiService(
         }
 
         val json = streamJson(
-            primaryAnalysisModel,
-            fallbackAnalysisModel,
-            promptContent
+            chain = analysisChain,
+            input = promptContent
         )
 
         return VideoAnalysis(
@@ -790,9 +874,8 @@ class BlowUpAiService(
         }
 
         val json = streamJson(
-            primaryCaptionsModel,
-            fallbackCaptionsModel,
-            content { text(prompt) }
+            chain = captionsChain,
+            input = content { text(prompt) }
         )
 
         return MultiPlatformCaptions(
@@ -822,9 +905,8 @@ class BlowUpAiService(
         }
 
         val json = streamJson(
-            primaryVideoSeoModel,
-            fallbackVideoSeoModel,
-            content { text(prompt) }
+            chain = videoSeoChain,
+            input = content { text(prompt) }
         )
 
         val seoTitle = json.optString("seoTitle", topicOrScript.take(58)).trim().take(65)
@@ -895,9 +977,8 @@ class BlowUpAiService(
         }
 
         val json = streamJson(
-            primaryAccountAuditModel,
-            fallbackAccountAuditModel,
-            content { text(prompt) }
+            chain = accountAuditChain,
+            input = content { text(prompt) }
         )
 
         val followersVal = input.followers ?: json.optLong("estimatedFollowers", 1_500L).coerceAtLeast(100L)

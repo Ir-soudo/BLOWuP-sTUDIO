@@ -125,4 +125,48 @@ class Mp4ExporterHelpersTest {
         assertNull(noSupport.avcEncoderName)
         assertTrue(noSupport.diagnosticReason?.contains("MediaCodec") == true)
     }
+
+    @Test
+    fun `chooseOptimalMediaRecorderDimensions selects 16by9 size within preset cap`() {
+        val sizes = listOf(
+            com.example.ui.screens.VideoDimension(640, 480),
+            com.example.ui.screens.VideoDimension(1280, 720),
+            com.example.ui.screens.VideoDimension(1920, 1080),
+            com.example.ui.screens.VideoDimension(3840, 2160)
+        )
+        assertEquals(
+            com.example.ui.screens.VideoDimension(1280, 720),
+            com.example.ui.screens.chooseOptimalMediaRecorderDimensions(sizes, com.example.data.model.CameraQualityPreset.HD_720)
+        )
+        assertEquals(
+            com.example.ui.screens.VideoDimension(1920, 1080),
+            com.example.ui.screens.chooseOptimalMediaRecorderDimensions(sizes, com.example.data.model.CameraQualityPreset.FHD_1080)
+        )
+        assertEquals(
+            com.example.ui.screens.VideoDimension(1920, 1080),
+            com.example.ui.screens.chooseOptimalMediaRecorderDimensions(sizes, com.example.data.model.CameraQualityPreset.AUTO_MAX)
+        )
+        assertEquals(
+            com.example.ui.screens.VideoDimension(3840, 2160),
+            com.example.ui.screens.chooseOptimalMediaRecorderDimensions(sizes, com.example.data.model.CameraQualityPreset.UHD_4K)
+        )
+        assertEquals(
+            com.example.ui.screens.VideoDimension(1280, 720),
+            com.example.ui.screens.chooseOptimalMediaRecorderDimensions(emptyList(), com.example.data.model.CameraQualityPreset.AUTO_MAX)
+        )
+    }
+
+    @Test
+    fun `computeMediaRecorderOrientationHint handles front and back sensor rotations`() {
+        assertEquals(90, com.example.ui.screens.computeMediaRecorderOrientationHint(90, 0))
+        assertEquals(0, com.example.ui.screens.computeMediaRecorderOrientationHint(90, 90))
+        assertEquals(270, com.example.ui.screens.computeMediaRecorderOrientationHint(90, 180))
+        assertEquals(180, com.example.ui.screens.computeMediaRecorderOrientationHint(90, 270))
+
+        assertEquals(270, com.example.ui.screens.computeMediaRecorderOrientationHint(270, 0))
+        assertEquals(180, com.example.ui.screens.computeMediaRecorderOrientationHint(270, 90))
+        assertEquals(90, com.example.ui.screens.computeMediaRecorderOrientationHint(270, 180))
+        assertEquals(0, com.example.ui.screens.computeMediaRecorderOrientationHint(270, 270))
+    }
 }
+

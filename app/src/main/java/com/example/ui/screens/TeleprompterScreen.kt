@@ -223,11 +223,13 @@ fun TeleprompterScreen(
 
     var isStreamReady by remember { mutableStateOf(false) }
     var useCamera2Fallback by remember { mutableStateOf(false) }
+    var cam2SupportsMediaRecorder by remember { mutableStateOf(false) }
     var cameraErrorMessage by remember { mutableStateOf<String?>(null) }
     var dismissCameraErrorOverlay by remember { mutableStateOf(false) }
     var telemetry by remember { mutableStateOf<CameraTelemetry?>(null) }
 
     var isRecording by remember { mutableStateOf(false) }
+    var activeCam2Recording by remember { mutableStateOf(false) }
     var countdownValue by remember { mutableIntStateOf(0) }
     var recordedDurationMs by remember { mutableLongStateOf(0L) }
     var recordedBytes by remember { mutableLongStateOf(0L) }
@@ -276,17 +278,22 @@ fun TeleprompterScreen(
         }
     }
 
-    // Initialisation & repli multi-niveaux (CameraX complet -> CameraX Preview -> Camera2 TextureView direct)
+    // Initialisation & repli multi-niveaux (CameraX VideoCapture -> Camera2 + MediaRecorder -> CameraX/Camera2 + MP4 secours)
     LaunchedEffect(selectedCameraId, qualityPreset, cameraRetryNonce) {
         cameraErrorMessage = null
         dismissCameraErrorOverlay = false
         isStreamReady = false
         useCamera2Fallback = false
+        cam2SupportsMediaRecorder = false
         videoCapture = null
 
         try {
             if (isRecording) {
                 runCatching { activeRecording?.stop() }
+                if (activeCam2Recording) {
+                    runCatching { camera2SessionRef?.stopMediaRecorderRecording() }
+                    activeCam2Recording = false
+                }
                 runCatching { activeFallbackRecorder?.stop() }
             }
             runCatching { camera2SessionRef?.close() }
@@ -294,6 +301,104 @@ fun TeleprompterScreen(
 
             var lastFailure: Throwable? = null
             var boundViaCameraX = false
+            var boundViaCamera2 = false
+
+            suspend fun openCamera2Candidate(cam: CameraDeviceOption, requireMediaRecorder: Boolean): Boolean {
+                val mrSupported = hasCamera2MediaRecorderSupport(context, cam.cameraId)
+                if (requireMediaRecorder && !mrSupported) return false
+
+                runCatching { cameraProviderRef?.unbindAll() }
+                boundUseCases = emptyList()
+                videoCapture = null
+                useCamera2Fallback = true
+                delay(80L) // Laisse AndroidView monter fallbackTextureView
+
+                val mrSize = if (mrSupported) {
+                    queryOptimalMediaRecorderSize(context, cam.cameraId, qualityPreset)
+                } else {
+                    null
+                }
+                val cam2HwSupport = inspectHardwareVideoSupport(null)
+                val cam2CanRecord = mrSupported || cam2HwSupport.hasMediaCodecAvcEncoder
+                val cam2CodecLabel = when {
+                    mrSupported -> "MP4 Matériel Camera2 (H.264/AAC)"
+                    cam2CanRecord && cam2HwSupport.isHardwareAcceleratedAvc -> "MP4 Secours (Camera2 + H.264)"
+                    cam2CanRecord -> "MP4 Secours (Camera2 + logiciel)"
+                    else -> "Aperçu seul (aucun encodeur)"
+                }
+                val cam2HwError = if (cam2CanRecord) {
+                    null
+                } else {
+                    "Enregistrement impossible : CameraProvider a échoué et aucun encodeur vidéo H.264 (MediaCodec) n'est disponible sur cet appareil."
+                }
+
+                val session = Camera2DirectSession(context)
+                camera2SessionRef = session
+                val openRes = session.open(cam.cameraId, fallbackTextureView) { previewSize ->
+                    val displayW = mrSize?.width ?: previewSize.width
+                    val displayH = mrSize?.height ?: previewSize.height
+                    val cappedBelow8k = (qualityPreset == CameraQualityPreset.ULTRA_8K || qualityPreset == CameraQualityPreset.AUTO_MAX) &&
+                        displayW < 7680 && displayH < 7680
+                    val capNotice = when {
+                        !cam2CanRecord -> "Aucun encodeur vidéo supporté — mode aperçu seul"
+                        mrSupported && qualityPreset == CameraQualityPreset.ULTRA_8K && cappedBelow8k ->
+                            "Mode matériel Camera2 (${displayW}×${displayH} — 8K indisponible ici)"
+                        mrSupported -> "Enregistrement matériel Camera2 actif (${displayW}×${displayH})"
+                        else -> "Mode compatibilité Camera2 actif"
+                    }
+                    isStreamReady = true
+                    telemetry = CameraTelemetry(
+                        activeCameraLabel = cam.label.substringBefore(" ("),
+                        width = displayW,
+                        height = displayH,
+                        fps = if (mrSupported) 30 else cam.maxFps.coerceAtMost(60),
+                        codecLabel = cam2CodecLabel,
+                        isCappedBelow8k = cappedBelow8k,
+                        canRecordVideo = cam2CanRecord,
+                        capNotice = capNotice,
+                        hardwareErrorReason = cam2HwError
+                    )
+                }
+
+                if (openRes.isSuccess) {
+                    val previewSize = openRes.getOrThrow()
+                    val displayW = mrSize?.width ?: previewSize.width
+                    val displayH = mrSize?.height ?: previewSize.height
+                    val cappedBelow8k = (qualityPreset == CameraQualityPreset.ULTRA_8K || qualityPreset == CameraQualityPreset.AUTO_MAX) &&
+                        displayW < 7680 && displayH < 7680
+                    val capNotice = when {
+                        !cam2CanRecord -> "Aucun encodeur vidéo supporté — mode aperçu seul"
+                        mrSupported && qualityPreset == CameraQualityPreset.ULTRA_8K && cappedBelow8k ->
+                            "Mode matériel Camera2 (${displayW}×${displayH} — 8K indisponible ici)"
+                        mrSupported -> "Enregistrement matériel Camera2 actif (${displayW}×${displayH})"
+                        else -> "Mode compatibilité Camera2 actif"
+                    }
+                    cam2SupportsMediaRecorder = mrSupported
+                    if (selectedCameraId != cam.cameraId) {
+                        selectedCameraId = cam.cameraId
+                    }
+                    isStreamReady = true
+                    telemetry = CameraTelemetry(
+                        activeCameraLabel = cam.label.substringBefore(" ("),
+                        width = displayW,
+                        height = displayH,
+                        fps = if (mrSupported) 30 else cam.maxFps.coerceAtMost(60),
+                        codecLabel = cam2CodecLabel,
+                        isCappedBelow8k = cappedBelow8k,
+                        canRecordVideo = cam2CanRecord,
+                        capNotice = capNotice,
+                        hardwareErrorReason = cam2HwError
+                    )
+                    return true
+                } else {
+                    lastFailure = openRes.exceptionOrNull()
+                    session.close()
+                    camera2SessionRef = null
+                    useCamera2Fallback = false
+                    cam2SupportsMediaRecorder = false
+                    return false
+                }
+            }
 
             // Étape 1 : Tentative CameraX (avec 1 retry transitoire si le fournisseur/HAL est occupé)
             val provider: ProcessCameraProvider? = try {
@@ -335,15 +440,15 @@ fun TeleprompterScreen(
                     return builder.build().also { it.surfaceProvider = previewView.surfaceProvider }
                 }
 
-                fun bindCameraXCandidate(cam: CameraDeviceOption): Boolean {
+                fun bindCameraXCandidate(cam: CameraDeviceOption, includePreviewOnlyFallback: Boolean): Boolean {
                     val selector = buildCameraSelectorForId(cam.cameraId)
                     var fallbackNotice: String? = null
                     var videoCaptureBindError: String? = null
                     var boundPreview: Preview? = null
                     var boundCapture: VideoCapture<Recorder>? = null
 
-                    val attemptResults = listOf<Pair<Boolean, () -> Pair<Preview, VideoCapture<Recorder>?>>>(
-                        true to {
+                    val videoAttempts = listOf<() -> Pair<Preview, VideoCapture<Recorder>?>>(
+                        {
                             val p = freshPreview(use16by9Selector = true)
                             val rb = Recorder.Builder()
                                 .setQualitySelector(buildQualitySelectorForPreset(qualityPreset))
@@ -355,7 +460,7 @@ fun TeleprompterScreen(
                             provider.bindToLifecycle(lifecycleOwner, selector, p, c)
                             p to c
                         },
-                        true to {
+                        {
                             val p = freshPreview(use16by9Selector = true)
                             val c = VideoCapture.withOutput(
                                 Recorder.Builder()
@@ -374,7 +479,7 @@ fun TeleprompterScreen(
                             }
                             p to c
                         },
-                        true to {
+                        {
                             // Repli pour appareils LEGACY/LIMITED où Preview 16:9 + VideoCapture FHD échoue
                             val p = freshPreview(use16by9Selector = false)
                             val c = VideoCapture.withOutput(
@@ -391,14 +496,17 @@ fun TeleprompterScreen(
                             provider.bindToLifecycle(lifecycleOwner, selector, p, c)
                             fallbackNotice = "Qualité vidéo adaptée au profil matériel du capteur."
                             p to c
-                        },
-                        false to {
+                        }
+                    )
+
+                    val previewOnlyAttempts = listOf<() -> Pair<Preview, VideoCapture<Recorder>?>>(
+                        {
                             val p = freshPreview(use16by9Selector = true)
                             provider.unbindAll()
                             provider.bindToLifecycle(lifecycleOwner, selector, p)
                             p to null
                         },
-                        false to {
+                        {
                             val p = freshPreview(use16by9Selector = false)
                             provider.unbindAll()
                             provider.bindToLifecycle(lifecycleOwner, selector, p)
@@ -406,7 +514,14 @@ fun TeleprompterScreen(
                         }
                     )
 
-                    for ((isVideoAttempt, attempt) in attemptResults) {
+                    val attemptsToRun = if (includePreviewOnlyFallback) {
+                        videoAttempts + previewOnlyAttempts
+                    } else {
+                        videoAttempts
+                    }
+
+                    for ((idx, attempt) in attemptsToRun.withIndex()) {
+                        val isVideoAttempt = idx < videoAttempts.size
                         val res = runCatching { attempt() }
                         if (res.isSuccess) {
                             val (p, c) = res.getOrThrow()
@@ -426,6 +541,7 @@ fun TeleprompterScreen(
                     val activePreview = boundPreview ?: return false
                     boundUseCases = listOfNotNull(activePreview, boundCapture)
                     videoCapture = boundCapture
+                    cam2SupportsMediaRecorder = false
                     if (selectedCameraId != cam.cameraId) {
                         selectedCameraId = cam.cameraId
                     }
@@ -484,7 +600,8 @@ fun TeleprompterScreen(
                 }
 
                 for (cam in candidates) {
-                    if (bindCameraXCandidate(cam)) {
+                    // Niveau 1 : CameraX Preview + VideoCapture
+                    if (bindCameraXCandidate(cam, includePreviewOnlyFallback = false)) {
                         boundViaCameraX = true
                         break
                     }
@@ -492,12 +609,28 @@ fun TeleprompterScreen(
                         lastFailure?.message?.contains("in use", ignoreCase = true) == true
                     ) {
                         delay(380L)
-                        if (bindCameraXCandidate(cam)) {
+                        if (bindCameraXCandidate(cam, includePreviewOnlyFallback = false)) {
                             boundViaCameraX = true
                             break
                         }
                     }
+
+                    // Niveau 2 : Camera2 + MediaRecorder matériel direct si CameraX VideoCapture a échoué
+                    if (openCamera2Candidate(cam, requireMediaRecorder = true)) {
+                        boundViaCamera2 = true
+                        break
+                    }
+
+                    // Niveau 3 : CameraX Preview-only + FallbackMp4CameraRecorder en dernier recours
+                    if (bindCameraXCandidate(cam, includePreviewOnlyFallback = true)) {
+                        boundViaCameraX = true
+                        break
+                    }
                 }
+            }
+
+            if (boundViaCamera2) {
+                return@LaunchedEffect
             }
 
             if (boundViaCameraX) {
@@ -516,66 +649,9 @@ fun TeleprompterScreen(
             if (cam2Devices.isNotEmpty()) {
                 availableCameras = cam2Devices
                 val cam2Candidates = orderCameraCandidates(cam2Devices, selectedCameraId)
-                useCamera2Fallback = true
-                delay(80L) // Laisse AndroidView monter fallbackTextureView
-
-                val cam2HwSupport = inspectHardwareVideoSupport(null)
-                val cam2CanRecord = cam2HwSupport.hasMediaCodecAvcEncoder
-                val cam2CodecLabel = when {
-                    cam2CanRecord && cam2HwSupport.isHardwareAcceleratedAvc -> "MP4 Secours (Camera2 + H.264)"
-                    cam2CanRecord -> "MP4 Secours (Camera2 + logiciel)"
-                    else -> "Aperçu seul (aucun encodeur)"
-                }
-                val cam2CapNotice = if (cam2CanRecord) {
-                    "Mode compatibilité Camera2 actif"
-                } else {
-                    "Aucun encodeur vidéo supporté — mode aperçu seul"
-                }
-                val cam2HwError = if (cam2CanRecord) {
-                    null
-                } else {
-                    "Enregistrement impossible : CameraProvider a échoué et aucun encodeur vidéo H.264 (MediaCodec) n'est disponible sur cet appareil."
-                }
-
                 for (cam in cam2Candidates) {
-                    val session = Camera2DirectSession(context)
-                    camera2SessionRef = session
-                    val openRes = session.open(cam.cameraId, fallbackTextureView) { size ->
-                        isStreamReady = true
-                        telemetry = CameraTelemetry(
-                            activeCameraLabel = cam.label.substringBefore(" ("),
-                            width = size.width,
-                            height = size.height,
-                            fps = cam.maxFps.coerceAtMost(60),
-                            codecLabel = cam2CodecLabel,
-                            isCappedBelow8k = true,
-                            canRecordVideo = cam2CanRecord,
-                            capNotice = cam2CapNotice,
-                            hardwareErrorReason = cam2HwError
-                        )
-                    }
-                    if (openRes.isSuccess) {
-                        val size = openRes.getOrThrow()
-                        if (selectedCameraId != cam.cameraId) {
-                            selectedCameraId = cam.cameraId
-                        }
-                        isStreamReady = true
-                        telemetry = CameraTelemetry(
-                            activeCameraLabel = cam.label.substringBefore(" ("),
-                            width = size.width,
-                            height = size.height,
-                            fps = cam.maxFps.coerceAtMost(60),
-                            codecLabel = cam2CodecLabel,
-                            isCappedBelow8k = true,
-                            canRecordVideo = cam2CanRecord,
-                            capNotice = cam2CapNotice,
-                            hardwareErrorReason = cam2HwError
-                        )
+                    if (openCamera2Candidate(cam, requireMediaRecorder = false)) {
                         return@LaunchedEffect
-                    } else {
-                        lastFailure = openRes.exceptionOrNull()
-                        session.close()
-                        camera2SessionRef = null
                     }
                 }
                 useCamera2Fallback = false
@@ -624,44 +700,112 @@ fun TeleprompterScreen(
         }
     }
 
+    fun startFallbackBitmapRecorder() {
+        isScrolling = true
+        isRecording = true
+        recordedDurationMs = 0L
+        recordedBytes = 0L
+        val recorder = FallbackMp4CameraRecorder(
+            context = context,
+            sourceWidthProvider = { if (useCamera2Fallback) fallbackTextureView.width else previewView.width },
+            sourceHeightProvider = { if (useCamera2Fallback) fallbackTextureView.height else previewView.height },
+            captureBitmap = { if (useCamera2Fallback) fallbackTextureView.bitmap else previewView.bitmap },
+            recordAudio = hasAudioPermission,
+            maxDurationSec = maxRecordDurationSec,
+            onStatus = { durMs, bytes ->
+                recordedDurationMs = durMs
+                recordedBytes = bytes
+            },
+            onFinished = { result, reachedLimit ->
+                isRecording = false
+                isScrolling = false
+                activeFallbackRecorder = null
+                result.onSuccess { savedUri ->
+                    lastRecordedUri = savedUri
+                    onVideoSaved(savedUri, recordedDurationMs)
+                    if (reachedLimit) {
+                        onNotify("Limite de ${maxRecordDurationSec / 60} min atteinte : vidéo sauvegardée !")
+                    }
+                }.onFailure { err ->
+                    val detail = err.localizedMessage
+                        ?: "Aucun encodeur vidéo matériel ou compatible n'est disponible sur cet appareil."
+                    recordingErrorDialogMessage = detail
+                    onNotify("Erreur d'enregistrement vidéo : $detail")
+                }
+            }
+        )
+        activeFallbackRecorder = recorder
+        recorder.start()
+    }
+
     fun startActualRecording() {
         val capture = videoCapture
         if (capture == null) {
-            isScrolling = true
-            isRecording = true
-            recordedDurationMs = 0L
-            recordedBytes = 0L
-            val recorder = FallbackMp4CameraRecorder(
-                context = context,
-                sourceWidthProvider = { if (useCamera2Fallback) fallbackTextureView.width else previewView.width },
-                sourceHeightProvider = { if (useCamera2Fallback) fallbackTextureView.height else previewView.height },
-                captureBitmap = { if (useCamera2Fallback) fallbackTextureView.bitmap else previewView.bitmap },
-                recordAudio = hasAudioPermission,
-                maxDurationSec = maxRecordDurationSec,
-                onStatus = { durMs, bytes ->
-                    recordedDurationMs = durMs
-                    recordedBytes = bytes
-                },
-                onFinished = { result, reachedLimit ->
-                    isRecording = false
-                    isScrolling = false
-                    activeFallbackRecorder = null
-                    result.onSuccess { savedUri ->
-                        lastRecordedUri = savedUri
-                        onVideoSaved(savedUri, recordedDurationMs)
-                        if (reachedLimit) {
-                            onNotify("Limite de ${maxRecordDurationSec / 60} min atteinte : vidéo sauvegardée !")
+            val cam2Session = camera2SessionRef
+            if (useCamera2Fallback && cam2SupportsMediaRecorder && cam2Session != null) {
+                isScrolling = true
+                isRecording = true
+                activeCam2Recording = true
+                recordedDurationMs = 0L
+                recordedBytes = 0L
+
+                scope.launch {
+                    val startRes = cam2Session.startMediaRecorderRecording(
+                        qualityPreset = qualityPreset,
+                        recordAudio = hasAudioPermission,
+                        maxDurationSec = maxRecordDurationSec,
+                        displayRotationDegrees = queryDisplayRotationDegrees(context),
+                        onStatus = { durMs, bytes ->
+                            recordedDurationMs = durMs
+                            recordedBytes = bytes
+                        },
+                        onFinished = { result, reachedLimit ->
+                            isRecording = false
+                            isScrolling = false
+                            activeCam2Recording = false
+                            result.onSuccess { savedUri ->
+                                lastRecordedUri = savedUri
+                                onVideoSaved(savedUri, recordedDurationMs)
+                                if (reachedLimit) {
+                                    onNotify("Limite de ${maxRecordDurationSec / 60} min atteinte : vidéo sauvegardée !")
+                                }
+                            }.onFailure { err ->
+                                val detail = err.localizedMessage
+                                    ?: "L'encodeur matériel Camera2 a interrompu l'enregistrement."
+                                recordingErrorDialogMessage = detail
+                                onNotify("Erreur d'enregistrement vidéo : $detail")
+                            }
                         }
-                    }.onFailure { err ->
-                        val detail = err.localizedMessage
-                            ?: "Aucun encodeur vidéo matériel ou compatible n'est disponible sur cet appareil."
-                        recordingErrorDialogMessage = detail
-                        onNotify("Erreur d'enregistrement vidéo : $detail")
+                    )
+
+                    if (startRes.isSuccess) {
+                        val activeSize = startRes.getOrThrow()
+                        telemetry = telemetry?.copy(
+                            width = activeSize.width,
+                            height = activeSize.height,
+                            fps = 30
+                        )
+                    } else {
+                        activeCam2Recording = false
+                        cam2SupportsMediaRecorder = false
+                        val hwSupport = inspectHardwareVideoSupport(null)
+                        if (hwSupport.hasMediaCodecAvcEncoder) {
+                            Log.w(TAG, "Camera2 MediaRecorder start failed; falling back to Tier 3 recorder", startRes.exceptionOrNull())
+                            startFallbackBitmapRecorder()
+                        } else {
+                            isRecording = false
+                            isScrolling = false
+                            val detail = startRes.exceptionOrNull()?.localizedMessage
+                                ?: "Aucun encodeur vidéo matériel ou compatible n'est disponible sur cet appareil."
+                            recordingErrorDialogMessage = detail
+                            onNotify("Erreur d'enregistrement vidéo : $detail")
+                        }
                     }
                 }
-            )
-            activeFallbackRecorder = recorder
-            recorder.start()
+                return
+            }
+
+            startFallbackBitmapRecorder()
             return
         }
 
@@ -1236,6 +1380,9 @@ fun TeleprompterScreen(
                                     dismissCameraErrorOverlay = false
                                 } else if (isRecording) {
                                     activeRecording?.stop()
+                                    if (activeCam2Recording) {
+                                        camera2SessionRef?.stopMediaRecorderRecording()
+                                    }
                                     activeFallbackRecorder?.stop()
                                 } else if (telemetry?.canRecordVideo == false) {
                                     recordingErrorDialogMessage = telemetry?.hardwareErrorReason
